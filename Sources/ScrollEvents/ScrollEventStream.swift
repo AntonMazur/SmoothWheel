@@ -62,6 +62,11 @@ public final class ScrollEventStream {
     public func accept(_ event: CGEvent) -> Bool {
         guard event.getIntegerValueField(.eventSourceUserData) != Self.marker,
               !Self.shouldBypass(event) else { return false }
+        return acceptEligibleWheel(event, modifiers: Self.meaningfulModifiers(event.flags))
+    }
+
+    /// The coordinator already checked the marker and bypass fields before recipient routing.
+    package func acceptEligibleWheel(_ event: CGEvent, modifiers: CGEventFlags) -> Bool {
         let y = Self.pixels(of: event, axis: 1)
         let x = Self.pixels(of: event, axis: 2)
         guard y.isFinite, x.isFinite, y != 0 || x != 0 else { return false }
@@ -69,7 +74,7 @@ public final class ScrollEventStream {
             guard makeEvent(0, 0) != nil else { return false }
             prepared = true
         }
-        flags = Self.meaningfulModifiers(event.flags)
+        flags = modifiers
         let scale = Self.baseSpeedMultiplier * min(3, max(0.3, speed)) * (reversed ? -1.0 : 1.0)
         vertical.add(y * scale); horizontal.add(x * scale)
         return true

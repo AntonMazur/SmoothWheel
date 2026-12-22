@@ -35,6 +35,8 @@
 
 > The download is **ad-hoc signed and not notarized**. macOS may require explicit approval before opening it. Accessibility permission is required. [Compatibility details](#compatibility-and-known-limitations).
 
+[New in 0.5.0](https://smoothwheel.vercel.app/whats-new/) · Launch at login, switch presets from the menu bar and pause smoothing with **Control–Option–Command–S**.
+
 ## Make scrolling feel right
 
 Choose a preset, save your own scrolling settings, and keep the original behavior in apps you exclude.
@@ -66,7 +68,7 @@ Choose a preset, save your own scrolling settings, and keep the original behavio
 - **Trackpad-friendly.** Continuous trackpad events pass through unchanged.
 - **Control when you need it.** Per-app exclusions, Option to bypass, and Control/Command scrolling-shortcut passthrough.
 - **Try it as you tune it.** A built-in scroll playground lets you test your settings.
-- **Private and native.** Local preferences, no account or network requests from the app, and no third-party runtime dependencies.
+- **Private and native.** Preferences stay on your Mac. Only a confirmed manual update check contacts GitHub. SmoothWheel requires no account or third-party runtime dependencies.
 
 ## Get started
 
@@ -82,9 +84,19 @@ Then open SmoothWheel from Applications and follow steps 2–3 below. The curren
 
 1. [Download SmoothWheel.zip](https://github.com/AntonMazur/SmoothWheel/releases/latest/download/SmoothWheel.zip), extract it, and move **SmoothWheel.app** to **Applications**.
 2. Open the app and grant access in **System Settings → Privacy & Security → Accessibility**.
-3. Turn on **Enable smoothing** and start with **Balanced**. Adjust speed and smoothing to your preference, or try the built-in **Playground**.
+3. If you just granted access, turn on **Enable smoothing**. Start with **Balanced**. Adjust speed and smoothing to your preference, or try the built-in **Playground**.
 
-Smoothing starts disabled each launch. Hold **Option** while scrolling to temporarily bypass it. Add an app under **App exclusions** to keep its original scrolling. Close the settings window to keep SmoothWheel in the menu bar; quit from its menu.
+Once setup is complete, SmoothWheel starts quietly in the menu bar with smoothing enabled. Choose **Launch at Login** in the mouse menu to start automatically when you sign in. **Pause Smoothing** lasts until you resume or relaunch. Hold **Option** while scrolling to temporarily bypass it. Add an app under **App exclusions** to keep its original scrolling. Close the settings window to keep SmoothWheel in the menu bar; quit from its menu.
+
+### Menu bar controls
+
+The mouse icon means smoothing is active. A pause circle means it is off. Choose **Presets** to apply a built-in or saved preset, even while paused. A checkmark identifies the current preset. Select a modified preset again to restore its saved settings.
+
+Press **Control–Option–Command–S** to pause or resume from any app. Uncheck **Global Shortcut** to release those keys. If registration fails, resolve the shortcut conflict and choose **Retry Global Shortcut**.
+
+After wake or a lost event tap, SmoothWheel tries to restore an active session up to three times. A manual pause lasts until you resume or relaunch. If Accessibility access was revoked, restore access and select **Enable Smoothing**.
+
+Choose **Check for Updates…** to compare the installed version with the latest stable release and read the release notes. After confirmation, SmoothWheel requests public release information from GitHub, which receives standard network information such as your IP address. The app compares versions locally and sends no scrolling data or preferences.
 
 ### How it behaves
 
@@ -100,7 +112,7 @@ Using a Logitech, Razer, Microsoft, or another standard mouse? A five-minute tes
 
 ## Compatibility and known limitations
 
-Version **0.4.0** is an Apple Silicon build, ad-hoc signed and not notarized. Physical Razer testing and native event/frame-clock regressions have been performed; broad application compatibility and the oldest supported macOS still need validation. Slight landing movement remains reported in Gmail. The reverted Chrome-specific trial is documented in the [changelog](CHANGELOG.md).
+Version **0.5.0** is an Apple Silicon build, ad-hoc signed and not notarized. Physical Razer testing and native event/frame-clock regressions have been performed; broad application compatibility and the oldest supported macOS still need validation. Slight landing movement remains reported in Gmail. The reverted Chrome-specific trial is documented in the [changelog](CHANGELOG.md).
 
 ## Saved presets
 

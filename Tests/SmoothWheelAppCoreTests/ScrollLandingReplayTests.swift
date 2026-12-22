@@ -1,0 +1,147 @@
+import AppKit
+import Testing
+@testable import SmoothWheelAppCore
+
+private struct LandingFrame: Codable {
+    let timeMs: Double
+    let x: Int
+    let y: Int
+}
+
+private struct WheelInput: Codable {
+    let timeMs: Double
+    let y: Int32
+    var x: Int32 = 0
+}
+
+private struct LandingTrial: Codable {
+    let name: String
+    let hz: Int
+    let phaseMs: Double
+    let speed: Double
+    let smoothing: Double
+    let inputs: [WheelInput]
+    let frames: [LandingFrame]
+    var totalY: Int { frames.reduce(0) { $0 + $1.y } }
+    var totalX: Int { frames.reduce(0) { $0 + $1.x } }
+}
+
+@MainActor private func replay(_ name: String, inputs: [WheelInput], hz: Int,
+                               phase: Double = 0, speed: Double = 1, smoothing: Double = 0.45,
+                               skipTicks: Set<Int> = [], stagger: Bool = false) throws -> LandingTrial {
+    var now = 0.0
+    var frames: [LandingFrame] = []
+    let engine = ScrollEngine(targets: ReplayTarget(), uptime: { now }, postEvent: { event in
+        frames.append(LandingFrame(timeMs: now * 1000,
+            x: Int(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2)),
+            y: Int(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1))))
+    }, recipientOwner: { _ in "document" })
+    defer { engine.stop() }
+    engine.enabled = true
+    engine.speed = speed
+    engine.smoothing = smoothing
+    var next = 0
+    for tick in 0..<(2 * hz) where !skipTicks.contains(tick) {
+        let timeMs = (Double(tick) + phase + (stagger && tick % 2 == 1 ? 0.4 : 0)) * 1000 / Double(hz)
+        while next < inputs.count && inputs[next].timeMs <= timeMs {
+            let input = inputs[next]
+            now = input.timeMs / 1000
+            let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line,
+                wheelCount: 2, wheel1: input.y.signum(), wheel2: input.x.signum(), wheel3: 0))
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(input.y))
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(input.x))
+            event.setIntegerValueField(.eventTargetUnixProcessID, value: 42)
+            try #require(engine.handle(type: .scrollWheel, event: event) == nil)
+            next += 1
+        }
+        now = timeMs / 1000
+        if engine.isAnimating { engine.tick() }
+        if next == inputs.count && !engine.isAnimating { break }
+    }
+    #expect(!engine.isAnimating)
+    #expect(Set(frames.map(\.timeMs)).count == frames.count)
+    return LandingTrial(name: name, hz: hz, phaseMs: phase * 1000 / Double(hz),
+        speed: speed, smoothing: smoothing, inputs: inputs, frames: frames)
+}
+
+@Test @MainActor func productionScrollLandingReplay() throws {
+    var trials: [LandingTrial] = []
+    for hz in [60, 120] {
+        let tickMs = 1000.0 / Double(hz)
+        // November 23 reference times from input arrival to first moving packet.
+        let starts = hz == 60 ? [15.667, 3.167, 7.333, 11.500] : [7.333, 9.417, 3.167, 5.250]
+        let reversals = hz == 60 ? starts : [7.333, 1.083, 3.167, 5.250]
+        for offset in 0..<4 {
+            for direction: Int32 in [-1, 1] {
+                let input = WheelInput(timeMs: 1, y: 30 * direction)
+                let phase = Double(offset) / 4
+                let single = try replay("single", inputs: [input], hz: hz, phase: phase)
+                let reversal = try replay("reversal", inputs: [input, WheelInput(timeMs: 51, y: -input.y)],
+                                          hz: hz, phase: phase)
+                trials += [single, reversal]
+                #expect(single.totalY == 90 * Int(direction))
+                #expect(single.totalX == 0)
+                let first = try #require(single.frames.first)
+                #expect(abs(first.timeMs - 1 - starts[offset]) <= tickMs + 0.001)
+                var position = 0
+                var previous = first.timeMs
+                for frame in single.frames {
+                    #expect(frame.y * Int(direction) > 0)
+                    if position >= 81 {
+                        #expect(frame.timeMs - previous <= 1000.0 / 60 + 0.1)
+                        #expect(abs(frame.y) <= 2)
+                    }
+                    position += abs(frame.y)
+                    previous = frame.timeMs
+                }
+                let after = reversal.frames.filter { $0.timeMs >= 51 }
+                let opposite = try #require(after.first)
+                #expect(after.allSatisfy { $0.y * Int(direction) < 0 })
+                #expect(after.reduce(0) { $0 + $1.y } == -90 * Int(direction))
+                #expect(abs(opposite.timeMs - 51 - reversals[offset]) <= tickMs + 0.001)
+            }
+        }
+    }
+    let single = [WheelInput(timeMs: 1, y: 30)]
+    let irregular = try replay("irregular", inputs: single, hz: 120, stagger: true)
+    trials.append(irregular)
+    let slow = try #require(trials.first { $0.name == "single" && $0.totalY == 90 && $0.hz == 60 && $0.phaseMs == 0 })
+    let fast = try #require(trials.first { $0.name == "single" && $0.totalY == 90 && $0.hz == 120 && $0.phaseMs == 0 })
+    for other in [fast, irregular] {
+        for tick in 1...30 {
+            let timeMs = Double(tick) * 1000 / 60 + 0.000001
+            let a = slow.frames.prefix { $0.timeMs <= timeMs }.reduce(0) { $0 + $1.y }
+            let b = other.frames.prefix { $0.timeMs <= timeMs }.reduce(0) { $0 + $1.y }
+            #expect(abs(a - b) <= 1)
+        }
+        let last = try #require(other.frames.last)
+        let reference = try #require(slow.frames.last)
+        #expect(abs(last.timeMs - reference.timeMs) <= 16.77)
+    }
+    let burst = try replay("burst", inputs: (0..<6).map { WheelInput(timeMs: Double(1 + 50 * $0), y: 30) }, hz: 120)
+    let stall = try replay("two missed ticks", inputs: [single[0], WheelInput(timeMs: 51, y: 30)],
+                           hz: 120, skipTicks: [13, 14])
+    trials += [burst, stall]
+    #expect(burst.totalY == 540)
+    #expect(stall.totalY == 180)
+    for speed in [0.3, 1, 3] {
+        for smoothing in [0.0, 0.45, 1.0] {
+            let small = try replay("small diagonal", inputs: [WheelInput(timeMs: 1, y: -1, x: 3)],
+                                   hz: 120, speed: speed, smoothing: smoothing)
+            trials.append(small)
+            if speed <= 1 {
+                let firstVertical = try #require(small.frames.first { $0.y != 0 })
+                let reference = speed == 1 ? 24.0 : 65.667
+                #expect(abs(firstVertical.timeMs - 1 - reference) <= 0.01)
+            }
+            #expect(small.totalY == Int((-3 * speed).rounded()))
+            #expect(small.totalX == Int((9 * speed).rounded()))
+            #expect(small.frames.allSatisfy { $0.y <= 0 && $0.x >= 0 })
+        }
+    }
+    let directory = repositoryRoot.appendingPathComponent("artifacts/performance")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    try encoder.encode(trials).write(to: directory.appendingPathComponent("scroll-landing.json"))
+}

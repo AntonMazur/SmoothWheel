@@ -142,3 +142,59 @@ func landingHasNoReversePacketsOrLongSinglePixelGaps(distance: Double) {
     }
     #expect(withZeroInput.remaining == 0)
 }
+
+@Test(arguments: [90.5, -90.5])
+func brakingJoinsAtCoastVelocityAndDeceleratesToRest(distance: Double) {
+    var smoother = ScrollSmoother()
+    smoother.add(distance)
+    // Balanced joins at 203 ms. Sample one microsecond on either side.
+    for _ in 0..<20 { _ = smoother.step(seconds: 0.01, smoothing: 0.45) }
+    _ = smoother.step(seconds: 0.002999, smoothing: 0.45)
+    let before = smoother.velocity
+    _ = smoother.step(seconds: 0.000002, smoothing: 0.45)
+    #expect(abs(smoother.velocity - before) < 0.01)
+    #expect(abs(abs(smoother.velocity) - 137.5855) < 0.01)
+    var elapsed = 0.203001
+    while smoother.remaining != 0 && elapsed < 0.4 {
+        let previous = abs(smoother.velocity)
+        _ = smoother.step(seconds: 0.0001, smoothing: 0.45)
+        #expect(abs(smoother.velocity) <= previous)
+        #expect(smoother.velocity * distance >= 0)
+        elapsed += 0.0001
+    }
+    #expect(abs(elapsed - 0.312882) < 0.00011)
+    #expect(smoother.remaining == 0)
+}
+
+@Test(arguments: [0.0, 0.45, 1.0])
+func fractionalMotionSurvivesBrakeRefillAndReversal(smoothing: Double) {
+    for direction in [-1.0, 1.0] {
+        for distance in [0.25, 0.5, 0.75, 1.5, 2.5, 90.5, 2399.5] {
+            var smoother = ScrollSmoother()
+            smoother.add(direction * distance)
+            var total = 0
+            func advance(_ seconds: Double) {
+                let delta = smoother.step(seconds: seconds, smoothing: smoothing)
+                #expect(Double(delta) * direction >= 0)
+                total += Int(delta)
+            }
+            let tau = 0.035 + smoothing * 0.18
+            let refillTime = distance <= 3 ? 0.045 : 1.9 * tau
+            for _ in 0..<20 { advance(refillTime / 20) }
+            #expect(smoother.remaining != 0)
+            var reversed = smoother
+            reversed.add(-0.5 * direction)
+            var reverseTotal = 0
+            for _ in 0..<180 {
+                let delta = reversed.step(seconds: 1 / 144, smoothing: smoothing)
+                #expect(Double(delta) * direction <= 0)
+                reverseTotal += Int(delta)
+            }
+            #expect(reverseTotal == -Int(direction))
+            smoother.add(0.25 * direction)
+            for _ in 0..<180 { advance(1 / 144) }
+            #expect(total == Int(((distance + 0.25) * direction).rounded()))
+            #expect(smoother.remaining == 0)
+        }
+    }
+}

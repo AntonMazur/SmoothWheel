@@ -37,6 +37,19 @@ final class ScrollDiagnostics {
     private var outputLocationsChanged = false
     private var currentClockMode = "stopped"
     private var frameIntervals: [Double] = []
+    private var awaitingFirstTick = false
+    private var lastPacketTime: Double?
+    private var firstTickIntervals: [Double] = []
+    private var activeIntervals: [Double] = []
+    private var packetIntervals: [Double] = []
+    private var interruptedGlides = 0
+
+    func glideStarted() {
+        awaitingFirstTick = true
+        lastPacketTime = nil
+    }
+    func glideInterrupted() { interruptedGlides += 1 }
+
     private var largestFramePixels: Int64 = 0
     private var inputIntervals: [Double] = []
     private var probeMaximumMs = 0.0
@@ -50,6 +63,10 @@ final class ScrollDiagnostics {
     }
     func clockMode(_ mode: String) { currentClockMode = mode }
     func frameInterval(_ interval: Double) {
+        if awaitingFirstTick {
+            if firstTickIntervals.count < 20000 { firstTickIntervals.append(interval * 1000) }
+            awaitingFirstTick = false
+        } else if activeIntervals.count < 20000 { activeIntervals.append(interval * 1000) }
         if frameIntervals.count < 20000 { frameIntervals.append(interval * 1000) }
     }
 
@@ -58,7 +75,9 @@ final class ScrollDiagnostics {
     func bypassed(_ event: CGEvent) {
         if event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0 { continuous += 1 }
     }
-    func output(_ event: CGEvent) {
+    func output(_ event: CGEvent, at time: Double) {
+        if let lastPacketTime, packetIntervals.count < 20000 { packetIntervals.append((time - lastPacketTime) * 1000) }
+        lastPacketTime = time
         frames += 1
         largestFramePixels = max(largestFramePixels, abs(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)))
         outputPixels += abs(Int(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)))
@@ -81,6 +100,8 @@ final class ScrollDiagnostics {
                 frames: self.frames, maximumPointerMismatch: self.maximumPointerMismatch,
                 outputPixels: self.outputPixels, outputLocationsChanged: self.outputLocationsChanged,
                 clockMode: self.currentClockMode, intervals: self.frameIntervals,
+                firstTicks: self.firstTickIntervals, activeTicks: self.activeIntervals,
+                packets: self.packetIntervals, interrupted: self.interruptedGlides,
                 largestFramePixels: self.largestFramePixels, routing: self.routing,
                 inputIntervals: self.inputIntervals, annotatedDestinations: self.annotatedDestinations,
                 unknownDestinations: self.unknownDestinations, fallbackDestinations: self.fallbackDestinations,
@@ -99,6 +120,10 @@ final class ScrollDiagnostics {
         let outputLocationsChanged: Bool
         let clockMode: String
         let intervals: [Double]
+        let firstTicks: [Double]
+        let activeTicks: [Double]
+        let packets: [Double]
+        let interrupted: Int
         let largestFramePixels: Int64
         let routing: [String: Int]
         let inputIntervals: [Double]
@@ -110,6 +135,11 @@ final class ScrollDiagnostics {
         let failedProbes: Int
 
         func write() {
+            func distribution(_ samples: [Double]) -> [String: Double] {
+                let sorted = samples.sorted()
+                return ["count": Double(sorted.count), "p95Ms": sorted.isEmpty ? 0 : sorted[Int(Double(sorted.count - 1) * 0.95)],
+                        "maximumMs": sorted.last ?? 0]
+            }
             let sorted = intervals.sorted()
             let p95 = sorted.isEmpty ? 0 : sorted[Int(Double(sorted.count - 1) * 0.95)]
             let inputs = inputIntervals.sorted()
@@ -117,6 +147,8 @@ final class ScrollDiagnostics {
             let report: [String: Any] = ["acceptedDiscreteEvents": accepted, "bypassedContinuousEvents": continuous,
                 "postedFrames": frames, "absoluteVerticalPixels": outputPixels,
                 "maximumPointerMismatchPixels": maximumPointerMismatch, "outputLocationsChanged": outputLocationsChanged,
+                "firstTick": distribution(firstTicks), "activeTicks": distribution(activeTicks),
+                "postedPacketIntervals": distribution(packets), "interruptedGlides": interrupted,
                 "clockMode": clockMode, "frameIntervalsRecorded": sorted.count,
                 "frameIntervalP95Ms": p95, "frameIntervalMaximumMs": sorted.last ?? 0,
                 "largestVerticalFramePixels": largestFramePixels, "wheelRouting": routing,

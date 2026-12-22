@@ -13,6 +13,9 @@ import ScrollTiming
     let deadline = Date(timeIntervalSinceNow: 1)
     while frames < 3 && Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01)) }
     #expect(frames >= 3)
+    if #available(macOS 14.0, *) {
+        #expect((clock.targetTimestamp ?? 0) > 0)
+    }
     let bounds = CGDisplayBounds(CGMainDisplayID())
     let inside = CGPoint(x: bounds.midX, y: bounds.midY)
     #expect(clock.isTracking(inside))
@@ -22,6 +25,7 @@ import ScrollTiming
     #expect(!clock.isTracking(CGPoint(x: bounds.maxX + 100000, y: bounds.maxY + 100000)))
     clock.stop()
     #expect(!clock.isRunning)
+    #expect(clock.targetTimestamp == nil)
     #expect(!clock.isTracking(inside))
     let stoppedCount = frames
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))

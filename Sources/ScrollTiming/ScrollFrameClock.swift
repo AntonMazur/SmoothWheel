@@ -8,13 +8,19 @@ public final class ScrollFrameClock {
     private final class Target: NSObject {
         let handler: () -> Void
         init(handler: @escaping () -> Void) { self.handler = handler }
-        @objc func frame(_ sender: Any) { handler() }
+        var timestamp: Double?
+        @available(macOS 14.0, *)
+        @objc func frame(_ link: CADisplayLink) {
+            timestamp = link.targetTimestamp
+            handler()
+        }
     }
     private var invalidate: (() -> Void)?
     private var target: Target?
     private var displayID: CGDirectDisplayID?
     private var displayBounds: CGRect?
     public private(set) var mode = "stopped"
+    package var targetTimestamp: Double? { target?.timestamp }
     public var isRunning: Bool { invalidate != nil }
 
     /// Fast path for subsequent notches: no CoreGraphics or AppKit screen lookup.

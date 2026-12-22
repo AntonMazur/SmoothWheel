@@ -23,7 +23,7 @@ There are no complete community reports for the current release in this table ye
 ## Five-minute check
 
 1. Record the SmoothWheel version, mouse model and connection, macOS version, and app/browser version. Note other running mouse utilities; their behavior may affect the result.
-2. Open SmoothWheel, confirm Accessibility access, and turn on **Enable smoothing**. It starts disabled on each launch. Start with **Balanced** and record the speed, smoothing, and reverse-direction settings.
+2. Open **SmoothWheel Settings…** from the menu bar and confirm Accessibility access and **Enable smoothing**. Start with **Balanced** and record the speed, smoothing, and reverse-direction settings.
 3. In the built-in **Playground** and at least one everyday app, try short wheel steps, a longer scroll, stopping, and reversing direction. Report jumps, shaking, continued motion, or unexpected pointer movement. Check horizontal scrolling if your mouse supports it.
 4. Hold **Option** while scrolling to compare bypass behavior. Add one test app to **App exclusions**, bring it to the foreground, and check that its original scrolling returns. If you use a trackpad, check that its continuous scrolling feels unchanged.
 5. [Submit your results](https://github.com/AntonMazur/SmoothWheel/issues/new?template=compatibility_report.yml), including successful checks and anything you could not test. Optional: repeat a short check after sleep/wake.

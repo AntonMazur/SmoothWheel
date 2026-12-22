@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-12-23
+
+- **Start quietly.** After Accessibility setup, SmoothWheel opens in the menu bar with smoothing enabled and your settings restored. Turn on Launch at Login to start automatically when you sign in.
+- **Switch presets from the menu bar.** Choose a built-in or saved preset without opening Settings. A checkmark shows the active preset.
+- **Pause from any app.** Press Control–Option–Command–S to pause or resume smoothing. You can turn off Global Shortcut in the menu. A pause lasts until you resume or relaunch.
+- **Keep scrolling steady.** SmoothWheel uses display timing to reduce uneven steps when scrolling in the background. It also tries to restore active smoothing after your Mac wakes or macOS interrupts wheel input.
+- **Read the full release notes.** Choose Check for Updates and confirm to fetch the latest release from GitHub. Scroll through all the changes in the app. Your settings and scrolling activity stay on your Mac.
+
+### Installing or updating
+
+For Apple Silicon Macs running macOS 13 or later. This build is ad-hoc signed and is not notarized. If scrolling stays off after updating, remove the old SmoothWheel entry in System Settings → Privacy & Security → Accessibility, add SmoothWheel from Applications again and enable smoothing.
+
+[Installation guide](docs/INSTALL.md) · [Aggregate measurements](docs/metrics/v0.5.0.json)
+
 ## 0.4.0 — 2026-11-22
 
 - Save named scrolling presets containing speed, smoothing, and reverse direction. Choose built-in or saved presets from a names-only library with consistent spacing and a clear selection mark.

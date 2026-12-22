@@ -23,6 +23,7 @@ final class ScrollEngine: NSObject {
     private var source: CFRunLoopSource?
     private let frameClock: ScrollFrameClock
     private var lastFrame = 0.0
+    private var lastTargetTimestamp: Double?
     private var motionRecipient: Int64?
     var running: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
     var isAnimating: Bool { frameClock.isRunning }
@@ -134,35 +135,52 @@ final class ScrollEngine: NSObject {
         diagnostics?.destination(processID: pid, ownerResolved: owner != nil)
         let now = uptime()
         let decision = routing.decide(owner: owner, excluded: excluded, time: now, recipientPID: pid > 0 ? pid : nil)
-        if decision.resetMotion { cancelMotion() }
         diagnostics?.route(owner: owner ?? "unresolved", bypass: decision.mode == .native)
         guard decision.mode == .smooth else {
             cancelMotion(); return Unmanaged.passUnretained(event)
         }
-        if stream.hasPendingFrames && ScrollEventStream.meaningfulModifiers(event.flags) != stream.modifiers { resetInput() }
-        guard stream.accept(event) else {
+        if decision.resetMotion { cancelMotion() }
+        let modifiers = ScrollEventStream.meaningfulModifiers(event.flags)
+        if stream.hasPendingFrames && modifiers != stream.modifiers { resetInput() }
+        guard stream.acceptEligibleWheel(event, modifiers: modifiers) else {
             cancelMotion(); routing.useNativeForBurst()
             return Unmanaged.passUnretained(event)
         }
         motionRecipient = pid > 0 ? pid : nil
         diagnostics?.acceptedWheel()
-        if !frameClock.isRunning { lastFrame = uptime() }
+        if !frameClock.isRunning {
+            lastFrame = uptime()
+            diagnostics?.glideStarted()
+        }
         if !frameClock.isTracking(event.location) {
-            frameClock.start(at: event.location) { [weak self] in self?.tick() }
+            lastTargetTimestamp = nil
+            frameClock.start(at: event.location) { [weak self] in
+                guard let self else { return }
+                tick(targetTimestamp: frameClock.targetTimestamp)
+            }
         }
         diagnostics?.clockMode(frameClock.mode)
         return nil
     }
 
-    func tick() {
+    func tick(targetTimestamp: Double? = nil) {
         let now = uptime()
         let elapsed = now - lastFrame; lastFrame = now
         guard enabled else { resetInput(); return }
         // Sleep, a long suspension, or a blocked run loop must not replay stale momentum.
         guard elapsed < 0.5 else { resetInput(); return }
         diagnostics?.frameInterval(elapsed)
-        if let event = stream.nextFrame(seconds: elapsed) {
-            diagnostics?.output(event)
+        // Arrival jitter can alternate long and short steps even at a steady
+        // refresh rate. Integrate successive presentation times on this link.
+        // The first frame and timer fallback use actual time since input/tick.
+        var step = elapsed
+        if let previous = lastTargetTimestamp, let targetTimestamp {
+            let interval = targetTimestamp - previous
+            if interval > 0 && interval < 0.5 { step = interval }
+        }
+        lastTargetTimestamp = targetTimestamp
+        if let event = stream.nextFrame(seconds: step) {
+            diagnostics?.output(event, at: now)
             postEvent(event)
         }
         if !stream.hasPendingFrames { frameClock.stop(); motionRecipient = nil; diagnostics?.flush() }
@@ -175,6 +193,12 @@ final class ScrollEngine: NSObject {
 
     func cancel() { resetInput() }
     private func cancelMotion() {
-        frameClock.stop(); stream.reset(); motionRecipient = nil; diagnostics?.flush()
+        if frameClock.isRunning {
+            if stream.hasPendingFrames { diagnostics?.glideInterrupted() }
+            frameClock.stop()
+            stream.reset()
+        }
+        motionRecipient = nil
+        diagnostics?.flush()
     }
 }
