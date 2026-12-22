@@ -1,0 +1,106 @@
+{
+  "environment": {
+    "architecture": "arm64",
+    "macOS": "26.6.2",
+    "xcode": "Xcode 27.1"
+  },
+  "presetApplication": {
+    "budgetP95Ms": 10,
+    "maximumMs": 0.6427504122257233,
+    "p50Ms": 0.38070883601903915,
+    "p95Ms": 0.4708748310804367,
+    "samples": 1000,
+    "scope": "Optimized preset application using isolated preferences. Excludes UI rendering.",
+    "storedRecords": 50,
+    "warmups": 100
+  },
+  "recordedAt": "2026-12-23T01:41:28+02:00",
+  "releaseMicrobenchmark": {
+    "p95BudgetMs": 2,
+    "paths": {
+      "backgroundRendererCallback": {
+        "maximumMs": 0.043458305299282074,
+        "p50Ms": 0.0002086162567138672,
+        "p95Ms": 0.0002505257725715637,
+        "samples": 5000
+      },
+      "frameEmission": {
+        "maximumMs": 0.010457821190357208,
+        "p50Ms": 0.0003334134817123413,
+        "p95Ms": 0.00045821070671081543,
+        "samples": 1250
+      },
+      "nativeCallback": {
+        "maximumMs": 0.2804165706038475,
+        "p50Ms": 0.00012479722499847412,
+        "p95Ms": 0.0001257285475730896,
+        "samples": 5000
+      },
+      "smoothCallback": {
+        "maximumMs": 0.065583735704422,
+        "p50Ms": 0.0002086162567138672,
+        "p95Ms": 0.0002915039658546448,
+        "samples": 5000
+      }
+    },
+    "scope": "Optimized local coordinator with cached identities and captured output; excludes global event posting, physical input, and external-app rendering."
+  },
+  "schemaVersion": 1,
+  "settingsTransitions": {
+    "appearances": 2,
+    "framesSampled": 194,
+    "maxDeletedRowDriftPt": 0,
+    "maxSavedRowDriftPt": 0,
+    "missingRenameCheckmarkFrames": 0,
+    "sampleRateHz": 120,
+    "scope": "Offscreen native AppKit presentation samples. Excludes physical display pacing."
+  },
+  "validation": {
+    "coordinatorLineCoverage": {
+      "count": 204,
+      "covered": 163,
+      "percent": 79.9
+    },
+    "functionalTestsPassed": 62,
+    "localSnapshotComparison": {
+      "matchingImages": 32,
+      "matchingLayoutFiles": 32,
+      "referenceTag": "v0.4.0",
+      "scope": "The local Settings snapshot test failed against the checked-in references on both versions. All 64 captures matched byte for byte when rendering v0.4.0 and the 0.5.0 candidate on the same Mac. Local results only.",
+      "storedImageMismatches": 17,
+      "storedLayoutMismatches": 22
+    },
+    "productionModuleLineCoverage": {
+      "ScrollCore": {
+        "count": 99,
+        "covered": 99,
+        "percent": 100.0
+      },
+      "ScrollEvents": {
+        "count": 306,
+        "covered": 269,
+        "percent": 87.91
+      },
+      "ScrollTiming": {
+        "count": 59,
+        "covered": 46,
+        "percent": 77.97
+      },
+      "SmoothWheel": {
+        "count": 8,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "SmoothWheelAppCore": {
+        "count": 3281,
+        "covered": 2872,
+        "percent": 87.53
+      }
+    },
+    "scope": "Coverage is line execution, not branch completeness; permission, tap installation and external-app rendering require live validation. Unlinked sources are counted as uncovered source lines.",
+    "uiSnapshotStates": 32,
+    "uiTestsFailed": 1,
+    "uiTestsPassed": 1
+  },
+  "version": "0.5.0"
+}
