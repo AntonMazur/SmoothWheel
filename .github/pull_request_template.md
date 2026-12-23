@@ -1,15 +1,39 @@
-## Scope and review
+<!-- Remove instructions before submitting. Use "N/A" with a reason for irrelevant fields.
+     Keep private plans, raw logs, local paths and user data out of the PR. -->
+## Change and scope
 
-Reference the approved plan revision or explain why this is a small correction.
-Keep private review notes local.
+- Problem and user impact
+- What changed and what stays the same
+- Related issue and reviewed proposal revision, or reason this is a small correction
 
-## Evidence
+## Verification
 
-| Scenario | Baseline | Target and tolerance | Actual | Evidence |
+<!-- Run python3 scripts/dev.py verify on the committed change. Copy reviewed figures
+     from artifacts/review/report.md. Link the GitHub Actions run when available. -->
+- Tested commit and CI run
+- macOS, architecture, Xcode and workload
+- Failed, skipped or pending checks and their impact
+
+| Scenario | Before | Target and tolerance | Observed | Evidence |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| Intended behavior | | | | |
+| Failure or cancellation | | | | |
 
-- Automated checks and remaining gaps
-- Physical validation or reason it does not apply
-- Rollback and cross-repository follow-ups
-- User acceptance status (publication requires a separate request)
+<!-- Keep applicable items. Use exact units and list remaining gaps. -->
+- Regression tests and coverage by affected module
+- UI changes, screenshots, semantic differences and worst pixel error
+- Optimized callback p95, sample counts and frame intervals, reported separately
+- Physical wheel or permission checks, hardware and observed behavior
+
+## Risk and recovery
+
+- Compatibility, saved settings and privacy impact
+- Rollback steps and any separate repository follow-ups
+
+## Review checklist
+
+- [ ] The diff matches the approved scope and contains no private evidence.
+- [ ] The evidence covers the current commit and identifies missing checks.
+- [ ] Thresholds and reviewed baselines are preserved or changes have separate approval.
+
+User acceptance is pending unless explicitly recorded. Merging does not authorize a release.
