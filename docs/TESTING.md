@@ -103,3 +103,19 @@ For a new change run `./scripts/plan.sh scroll-fix` and then `./scripts/plan.sh 
 Use `./scripts/test.sh` for the reviewed 560 × 660 point window captures. The snapshot process alone runs with a macOS sandbox profile that denies the active WindowServer connection. This keeps display-dependent pixel alignment out of the one-pixel-per-point bitmap and the corresponding layout JSON. The fixture still builds the real settings window, renders all states and checks native controls. Direct `swift test` without that profile can produce different bounds on a Retina display.
 
 The native keyboard, display clock and transition checks retain their normal graphical session. Both UI processes contribute JUnit reports and coverage. A missing sandbox tool, failed capture or missing comparison fails the run. If a future macOS release removes sandbox-exec, review a replacement fixture before migrating. Never substitute a different baseline or silently skip a state.
+
+## Isolated tasks and review reports
+
+Start in a checkout containing the development commands. For ordinary work use the first command below. It fetches origin/main and creates a sibling worktree named after the checkout and slug, on branch work/scroll-fix. Use `--base <local-ref>` for dependent work when the tools or prerequisites have not landed on main. This explicit option uses that local revision without a fetch. Choose a revision that contains the CLI and CI scripts.
+
+```sh
+python3 scripts/dev.py start scroll-fix
+# In the printed directory, fill out the generated plan and obtain approval.
+# Implement the reviewed change and commit only the intended public inputs.
+python3 scripts/dev.py verify
+python3 scripts/dev.py report
+```
+
+The task plan stays local. Only the untracked plan identified in the worktree metadata and ordinary ignored outputs may remain outside the commit. Approval is a separate human decision. The command never stages, pushes, installs, creates a PR or cleans up a worktree. A failed setup leaves any partial checkout intact. Inspect `git worktree list` and the named branch before recovery.
+
+Verification runs the full local CI suite even for documentation. It replaces generated CI evidence and the build ZIP. The reports in `artifacts/review/report.md` and `report.json` contain aggregate results. Copy the relevant figures into the PR template after review. The local manifest in the worktree Git directory binds evidence digests to the commit and run ID. Rebuilding the report does not run CI. Treat a nonzero exit, missing inputs, changed evidence or a different HEAD as requiring investigation and fresh verification. Only one dev.py verification or report operation may run per worktree. Do not run standalone build scripts in parallel in that checkout.

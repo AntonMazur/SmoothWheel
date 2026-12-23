@@ -8,6 +8,7 @@ from unittest.mock import patch
 from pathlib import Path
 import runpy
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,7 @@ import zipfile
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import ci
+import dev
 import plan
 
 release = runpy.run_path(str(SCRIPTS / 'verify-release.py'))
@@ -27,6 +29,147 @@ class AutomationTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
+
+    def workspace(self):
+        repo = self.root / 'source'
+        repo.mkdir()
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(repo)
+        self.enter_git_fixture()
+        Path('docs/plans').mkdir(parents=True)
+        shutil.copy(plan.PLANS / 'TEMPLATE.md', 'docs/plans')
+        Path('.gitignore').write_text('/artifacts/\n/releases/\n')
+        dev.SNAPSHOTS.mkdir(parents=True)
+        (dev.SNAPSHOTS / 'sample.png').write_bytes(b'fixture')
+        Path('scripts').mkdir()
+        Path('scripts/ci.py').write_text("raise SystemExit(1)\n")
+        dev.git('add', '.')
+        dev.git('commit', '-qm', 'fixture')
+        return repo
+
+    def enter_git_fixture(self):
+        dev.git('init', '-q', '-b', 'main')
+        dev.git('config', 'user.name', 'Local fixture')
+        dev.git('config', 'user.email', 'fixture@example.invalid')
+        dev.git('config', 'commit.gpgsign', 'false')
+        dev.git('config', 'core.hooksPath', '/dev/null')
+
+    def test_start_isolated(self):
+        repo = self.workspace()
+        remote = self.root / 'origin.git'
+        dev.git('clone', '-q', '--bare', '.', str(remote))
+        dev.git('remote', 'add', 'origin', str(remote))
+        Path('draft').write_text('staged')
+        dev.git('add', 'draft')
+        Path('draft').write_text('unstaged')
+        Path('notes').write_text('local')
+        def fingerprint():
+            return (dev.git('status', '--porcelain'), dev.git('show', ':draft'),
+                    Path('draft').read_bytes(), Path('notes').read_bytes(), dev.git('rev-parse', 'HEAD'))
+        original = fingerprint()
+        target = dev.start('sample')
+        self.assertEqual(original, fingerprint())
+        self.assertEqual(target.parent, repo.parent.resolve())
+        self.assertEqual(dev.git('branch', '--show-current', cwd=target), 'work/sample')
+        with self.assertRaises(ValueError):
+            dev.start('sample')
+        os.chdir(target)
+        self.assertTrue(dev.clean())
+        self.assertEqual(len(list(Path('docs/plans').glob('*-sample.md'))), 1)
+        Path('extra').touch()
+        self.assertFalse(dev.clean())
+
+    def test_start_failure_preserves_files(self):
+        self.workspace()
+        for slug in ('../bad', '-oops', 'x/y'):
+            with self.assertRaises(ValueError):
+                dev.start(slug)
+        existing = self.root / 'source-existing'
+        existing.mkdir()
+        with self.assertRaises(ValueError):
+            dev.start('existing', 'HEAD')
+        dev.git('remote', 'add', 'origin', str(self.root / 'missing.git'))
+        dev.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        with self.assertRaises(subprocess.CalledProcessError):
+            dev.start('offline')
+        self.assertFalse((self.root / 'source-offline').exists())
+        with patch.object(plan, 'create', side_effect=OSError('interrupted')), self.assertRaises(OSError):
+            dev.start('partial', 'HEAD')
+        self.assertTrue((self.root / 'source-partial/docs/plans/TEMPLATE.md').is_file())
+
+    def stage_fixture(self, failed=False):
+        for _, reports in ci.STAGES.values():
+            for name in reports:
+                p = Path(name)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                if p.suffix == '.xml':
+                    names = ('displayFramesContinue', 'slowLookupDoesNotBlock', 'resolverKeepsValid')
+                    p.write_text('<testsuite>' + ''.join(f'<testcase name="{n}"/>' for n in names) + '</testsuite>')
+                else:
+                    p.write_text('{"secret":"PRIVATE"}')
+        coverage = dict(covered=9, count=10, percent=90)
+        dev.write(Path('artifacts/coverage/summary.json'), dict(
+            modules=dict.fromkeys(dev.COVERAGE, coverage),
+            files={'Sources/SmoothWheelAppCore/' + name: coverage for name in dev.FILES}))
+        timing = dict(samples=1200, p95Ms=0.42, note='PRIVATE')
+        dev.write(Path('artifacts/performance/callbacks.json'), dict.fromkeys(dev.TIMINGS, timing))
+        dev.write(Path('artifacts/performance/saved-presets.json'), timing)
+        dev.write(Path('artifacts/tests/sample.comparison.json'), dict(changedPixelFraction=0.003, meanChannelError=0.2))
+        stages = dict.fromkeys(ci.STAGES, 'passed')
+        if failed:
+            stages['tests'] = 'failed'
+        dev.write(Path('artifacts/stages.json'), dict(sha=dev.git('rev-parse', 'HEAD'), stages=stages,
+                  appSHA256=dev.inputs()['releases/SmoothWheel.zip']))
+        return int(failed)
+
+    def fixture_verify(self, callback):
+        with patch.object(dev, 'run_ci', lambda lock: callback()):
+            return dev.review(True)
+
+    def test_verify_report_and_tampering(self):
+        self.workspace()
+        self.assertEqual(self.fixture_verify(self.stage_fixture), 0)
+        report = dev.REVIEW / 'report.json'
+        original = report.read_text()
+        self.assertEqual(dev.review(False), 0)
+        self.assertEqual(original, report.read_text())
+        self.assertNotIn('PRIVATE', original)
+        self.assertNotIn(str(self.root), original)
+        data = json.loads(original)
+        self.assertEqual(data['timings']['nativeCallback'], dict(samples=1200, p95Ms=0.42))
+        self.assertEqual(data['coverage']['ScrollCore']['covered'], 9)
+        self.assertAlmostEqual(data['snapshots']['maxChangedPercent'], 0.3)
+        Path('artifacts/performance/callbacks.json').write_text('{}')
+        self.assertEqual(dev.review(False), 1)
+        self.assertEqual(json.loads(report.read_text())['status'], 'failed')
+
+    def test_incomplete_and_failed_checks(self):
+        self.workspace()
+        self.assertEqual(dev.review(False), 1)
+        for name in ['artifacts/tests/sample.comparison.json', 'artifacts/tests/tooling.xml',
+                     'artifacts/coverage/summary.json', 'releases/SmoothWheel.zip']:
+            def incomplete():
+                self.stage_fixture()
+                Path(name).unlink()
+                return 0
+            self.assertEqual(self.fixture_verify(incomplete), 1)
+        self.assertEqual(self.fixture_verify(lambda: self.stage_fixture(True)), 1)
+        self.assertEqual(dev.review(False), 1)
+        self.assertEqual(dev.review(True), 1)
+
+    def test_dirty_revision_and_exclusive_lock(self):
+        self.workspace()
+        with dev.exclusive(), self.assertRaises(ValueError):
+            dev.review(True)
+        self.assertEqual(self.fixture_verify(self.stage_fixture), 0)
+        dev.git('commit', '-q', '--allow-empty', '-m', 'different revision')
+        self.assertEqual(dev.review(False), 1)
+        def changing():
+            self.stage_fixture()
+            Path('unexpected').touch()
+            return 0
+        self.assertEqual(self.fixture_verify(changing), 1)
+        self.assertEqual(dev.review(True), 1)
 
     def test_plan(self):
         shutil.copy(plan.PLANS / 'TEMPLATE.md', self.root)
