@@ -88,7 +88,7 @@ enum PresetChoice: Equatable {
 }
 
 final class PresetLibraryController: NSViewController {
-    private let coordinator: AppDelegate
+    private let coordinator: PresetApplying
     var onClose: (() -> Void)?
     var onSave: (() -> Void)?
     var onManage: (() -> Void)?
@@ -104,7 +104,7 @@ final class PresetLibraryController: NSViewController {
                                           discDiameter: DesignTokens.Space.xl)
     var contentView: NSView { (view as! PresetCard).contentView }
 
-    init(coordinator: AppDelegate) { self.coordinator = coordinator; super.init(nibName: nil, bundle: nil) }
+    init(coordinator: PresetApplying) { self.coordinator = coordinator; super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { fatalError("Use init(coordinator:)") }
     override func loadView() {
         let root = PresetCard(frame: NSRect(x: 0, y: 0, width: 340, height: 396))
@@ -134,7 +134,8 @@ final class PresetLibraryController: NSViewController {
     private func populate() {
         var y: CGFloat = 0
         var recoveryButton: PresetFocusButton?
-        let showsEmptyMessage = coordinator.presetStore.presets.isEmpty && coordinator.presetStore.loadIssue == nil
+        let selection = coordinator.presetSelection
+        let showsEmptyMessage = selection.presets.isEmpty && selection.loadIssue == nil
         func heading(_ title: String) {
             let label = Self.label(title, size: 12, weight: .medium, secondary: true)
             label.frame = NSRect(x: 12, y: y, width: 220, height: 16); document.addSubview(label)
@@ -154,14 +155,14 @@ final class PresetLibraryController: NSViewController {
         heading("Built-in")
         for preset in ScrollPreset.allCases {
             row(preset.rawValue, choice: .builtIn(preset),
-                checked: coordinator.presetStore.activeID == nil && ScrollPreset.matching(speed: coordinator.engine.speed, smoothing: coordinator.engine.smoothing) == preset)
+                checked: selection.activeID == nil && ScrollPreset.matching(speed: selection.configuration.speed, smoothing: selection.configuration.smoothing) == preset)
         }
         y += 16
         heading("Saved")
-        for preset in coordinator.presetStore.presets {
-            row(preset.name, choice: .saved(preset.id), checked: coordinator.presetStore.activeID == preset.id)
+        for preset in selection.presets {
+            row(preset.name, choice: .saved(preset.id), checked: selection.activeID == preset.id)
         }
-        if let issue = coordinator.presetStore.loadIssue {
+        if let issue = selection.loadIssue {
             let message = Self.label(issue.localizedDescription, size: 12, secondary: true)
             message.frame = NSRect(x: 12, y: y, width: 288, height: 66); document.addSubview(message); y += 74
             let reset = PresetFocusButton("Reset saved presets…", target: self, action: #selector(resetPresets))
@@ -188,10 +189,10 @@ final class PresetLibraryController: NSViewController {
         // Match the visible title-to-section gap. Preset rows already pad their text.
         let saveSpacing = (showsEmptyMessage ? DesignTokens.Space.md : DesignTokens.Space.sm) + 2
         save.frame = NSRect(x: 24, y: scroll.frame.maxY + saveSpacing, width: 292, height: 34)
-        save.isEnabled = coordinator.presetStore.loadIssue == nil && coordinator.presetStore.presets.count < SavedPresetStore.capacity
-        save.toolTip = save.isEnabled ? "Save a named copy of the current scrolling feel" : (coordinator.presetStore.loadIssue?.localizedDescription ?? SavedPresetError.capacity.localizedDescription)
+        save.isEnabled = selection.loadIssue == nil && selection.presets.count < SavedPresetStore.capacity
+        save.toolTip = save.isEnabled ? "Save a named copy of the current scrolling feel" : (selection.loadIssue?.localizedDescription ?? SavedPresetError.capacity.localizedDescription)
         manage.frame = NSRect(x: 24, y: save.frame.maxY + 8, width: 292, height: 34)
-        manage.isHidden = coordinator.presetStore.presets.isEmpty
+        manage.isHidden = selection.presets.isEmpty
         manage.isEnabled = !manage.isHidden
         view.frame.size.height = (manage.isHidden ? save.frame.maxY : manage.frame.maxY) + 20
         var keyViews: [PresetFocusButton] = rows

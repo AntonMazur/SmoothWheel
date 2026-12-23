@@ -3,7 +3,7 @@ import ScrollCore
 import ApplicationServices
 import ServiceManagement
 
-public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SettingsCoordinating {
     public override convenience init() { self.init(engine: ScrollEngine(), defaults: .standard) }
     init(engine: ScrollEngine, defaults: UserDefaults,
          hasAccessibilityPermission: @escaping () -> Bool = { AXIsProcessTrusted() },
@@ -17,7 +17,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
         self.engineRunning = engineRunning
         self.loginItem = loginItem
         self.shortcut = shortcut
-        presetStore = SavedPresetStore(defaults: defaults)
+        commands = SettingsCommands(engine: engine, defaults: defaults)
         super.init()
     }
     let engine: ScrollEngine
@@ -26,10 +26,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
     private let loginItem: LoginItem
     private let engineRunning: (ScrollEngine) -> Bool
     private let startEngine: (ScrollEngine) -> Bool
-    let presetStore: SavedPresetStore
-    var configuration: ScrollConfiguration {
-        ScrollConfiguration(speed: engine.speed, smoothing: engine.smoothing, reversed: engine.reversed)
-    }
+    private let commands: SettingsCommands
+    var presetStore: SavedPresetStore { commands.presetStore }
+    var configuration: ScrollConfiguration { commands.configuration }
+    var presetSelection: PresetSelection { commands.presetSelection }
+    var smoothingEnabled: Bool { engine.enabled }
+    var excludedIDs: Set<String> { engine.excluded }
     var presetTitle: String {
         if let active = presetStore.activePreset {
             return active.name + (active.configuration == configuration ? "" : " — Modified")
@@ -179,48 +181,44 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
             }
         }
     }
-    func loadSettings() {
-        defaults.register(defaults: ["speed": ScrollPreset.balanced.speed, "smoothing": ScrollPreset.balanced.smoothing, "reversed": false])
-        engine.speed = min(3, max(0.3, defaults.double(forKey: "speed")))
-        engine.smoothing = min(1, max(0, defaults.double(forKey: "smoothing")))
-        engine.reversed = defaults.bool(forKey: "reversed")
-        engine.excluded = Set(defaults.stringArray(forKey: "excluded") ?? [])
-    }
+    func loadSettings() { commands.loadSettings() }
     @discardableResult func savePreset(name: String) throws -> SavedScrollPreset {
-        let saved = try presetStore.save(name: name, configuration: configuration)
+        let saved = try commands.savePreset(name: name)
         settings?.synchronizeControls()
         return saved
     }
     func applySavedPreset(_ id: UUID) throws {
-        guard let preset = presetStore.presets.first(where: { $0.id == id }) else { throw SavedPresetError.notFound }
-        try presetStore.select(id)
-        applyConfiguration(preset.configuration)
+        finishApplying(try commands.applySavedPreset(id))
     }
     func applyBuiltInPreset(_ preset: ScrollPreset) throws {
-        if presetStore.loadIssue == nil { try presetStore.select(nil) }
-        applyConfiguration(ScrollConfiguration(speed: preset.speed, smoothing: preset.smoothing, reversed: engine.reversed))
+        finishApplying(try commands.applyBuiltInPreset(preset))
     }
-    private func applyConfiguration(_ value: ScrollConfiguration) {
-        if configuration != value {
-            engine.speed = value.speed; engine.smoothing = value.smoothing; engine.reversed = value.reversed
-            saveSettings()
-        } else {
-            // Reapplying a preset retains the existing interruption contract,
-            // even when its values already match, without redundant writes.
-            engine.cancel()
-        }
+    private func finishApplying(_ changed: Bool) {
+        if changed { updateInterface() }
         settings?.synchronizeControls()
     }
+    func editPreset(renaming id: UUID?) -> PresetEdit { commands.editPreset(renaming: id) }
+    func deletePreset(_ id: UUID) throws { try commands.deletePreset(id) }
+    func resetPresets() throws { try commands.resetPresets() }
     @objc func openPermissions() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
     }
     func saveSettings() {
-        engine.cancel()
-        defaults.set(engine.speed, forKey: "speed"); defaults.set(engine.smoothing, forKey: "smoothing")
-        defaults.set(engine.reversed, forKey: "reversed")
-        defaults.set(Array(engine.excluded).sorted(), forKey: "excluded")
+        commands.saveSettings()
+        updateInterface()
+    }
+    func changeSettings(_ value: ScrollConfiguration) {
+        commands.changeSettings(value)
+        updateInterface()
+    }
+    func insertExclusion(_ id: String) {
+        commands.insertExclusion(id)
+        updateInterface()
+    }
+    func removeExclusion(_ id: String) {
+        commands.removeExclusion(id)
         updateInterface()
     }
     public func menuWillOpen(_ menu: NSMenu) {
@@ -252,14 +250,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
 
     @objc func excludeCurrent() {
         guard let id = excludedApp?.bundleIdentifier else { return }
-        if engine.excluded.contains(id) { engine.excluded.remove(id) } else { engine.excluded.insert(id) }
-        saveSettings(); settings.reloadExclusions()
+        commands.toggleExclusion(id)
+        updateInterface()
+        settings.reloadExclusions()
     }
     @objc func resetScrolling() {
-        do {
-            if presetStore.loadIssue == nil { try presetStore.select(nil) }
-            applyConfiguration(ScrollConfiguration(speed: ScrollPreset.balanced.speed, smoothing: ScrollPreset.balanced.smoothing, reversed: false))
-        } catch { settings?.showPresetError(error) }
+        do { finishApplying(try commands.resetScrolling()) }
+        catch { settings?.showPresetError(error) }
     }
     @objc func showAbout() {
         let alert = NSAlert()

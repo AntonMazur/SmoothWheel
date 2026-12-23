@@ -4,7 +4,7 @@ import ApplicationServices
 import UniformTypeIdentifiers
 
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
-    private unowned let coordinator: AppDelegate
+    private unowned let coordinator: SettingsCoordinating
     private let content = SettingsContentView()
     private let motion: SettingsMotion
     private let settingsScene = SettingsSurface()
@@ -36,7 +36,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let permissionGranted: () -> Bool
     private let resourceURL: (String) -> URL?
     private let allowsDecorativeBackground: () -> Bool
-    init(coordinator: AppDelegate, permissionGranted: @escaping () -> Bool = { AXIsProcessTrusted() },
+    init(coordinator: SettingsCoordinating, permissionGranted: @escaping () -> Bool = { AXIsProcessTrusted() },
          resourceURL: @escaping (String) -> URL? = { Bundle.main.url(forResource: $0, withExtension: "png") },
          allowsDecorativeBackground: @escaping () -> Bool = {
              !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
@@ -180,21 +180,21 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let disc = DesignSurface(); disc.fill = DesignTokens.accentWash; disc.radius = 23; disc.outlined = false
         pin(symbol, to: disc, inset: 10)
         disc.widthAnchor.constraint(equalToConstant: 46).isActive = true; disc.heightAnchor.constraint(equalToConstant: 46).isActive = true
-        permissionButton = DesignButton("Open Settings", target: coordinator, action: #selector(AppDelegate.openPermissions))
+        permissionButton = DesignButton("Open Settings", target: coordinator, action: #selector(SettingsActions.openPermissions))
         permissionButton.widthAnchor.constraint(equalToConstant: 124).isActive = true
         let labels = stack([permissionTitle, permissionDetail], spacing: 3)
         labels.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return card(stack([disc, labels, NSView(), permissionButton], spacing: 12, horizontal: true), inset: 12)
     }
     private func scrollingPage() -> SettingsSurface {
-        activeSwitch = DesignSwitch(label: "Enable smooth scrolling", target: coordinator, action: #selector(AppDelegate.toggle))
+        activeSwitch = DesignSwitch(label: "Enable smooth scrolling", target: coordinator, action: #selector(SettingsActions.toggle))
         reverse = DesignSwitch(label: "Reverse mouse scroll direction", target: self, action: #selector(changeSettings))
         let enable = stack([text("Enable smoothing", size: 20, weight: .medium), NSView(), activeSwitch], horizontal: true)
         let enableCard = card(enable)
         enableCard.heightAnchor.constraint(equalToConstant: 66).isActive = true
         for slider in [speed, smooth] { slider.cell = DesignSliderCell(); slider.target = self; slider.action = #selector(changeSettings); slider.isContinuous = true }
-        speed.minValue = 0.3; speed.maxValue = 3; speed.doubleValue = coordinator.engine.speed; speed.setAccessibilityLabel("Scroll speed")
-        smooth.minValue = 0; smooth.maxValue = 1; smooth.doubleValue = coordinator.engine.smoothing; smooth.setAccessibilityLabel("Smoothing amount")
+        speed.minValue = 0.3; speed.maxValue = 3; speed.doubleValue = coordinator.configuration.speed; speed.setAccessibilityLabel("Scroll speed")
+        smooth.minValue = 0; smooth.maxValue = 1; smooth.doubleValue = coordinator.configuration.smoothing; smooth.setAccessibilityLabel("Smoothing amount")
         presetButton.target = self; presetButton.action = #selector(showPresetLibrary)
         presetButton.setAccessibilityLabel("Choose a scrolling preset")
         presetButton.widthAnchor.constraint(lessThanOrEqualToConstant: 220).isActive = true
@@ -290,12 +290,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     func refresh() {
         let trusted = permissionGranted()
         let animateSwitches = motion.allowsMotion(in: activeSwitch) && !activeSwitch.isHiddenOrHasHiddenAncestor
-        activeSwitch.setConfirmedState(coordinator.engine.enabled ? .on : .off, animated: animateSwitches)
-        reverse.setConfirmedState(coordinator.engine.reversed ? .on : .off, animated: animateSwitches)
+        activeSwitch.setConfirmedState(coordinator.smoothingEnabled ? .on : .off, animated: animateSwitches)
+        reverse.setConfirmedState(coordinator.configuration.reversed ? .on : .off, animated: animateSwitches)
         permissionTitle.stringValue = trusted ? "Accessibility is ready" : "Accessibility setup"
         permissionDetail.stringValue = trusted ? "SmoothWheel can control scrolling." : "Allow SmoothWheel to control scrolling."
-        speedValue.stringValue = String(format: "%.1f×", coordinator.engine.speed)
-        smoothValue.stringValue = String(format: "%.0f%%", coordinator.engine.smoothing * 100)
+        speedValue.stringValue = String(format: "%.1f×", coordinator.configuration.speed)
+        smoothValue.stringValue = String(format: "%.0f%%", coordinator.configuration.smoothing * 100)
         presetButton.title = coordinator.presetTitle
         presetButton.invalidateIntrinsicContentSize()
         presetButton.toolTip = coordinator.presetTitle
@@ -304,12 +304,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         aura.isHidden = dark || !allowsDecorativeBackground()
     }
     func synchronizeControls() {
-        speed.doubleValue = coordinator.engine.speed; smooth.doubleValue = coordinator.engine.smoothing
+        speed.doubleValue = coordinator.configuration.speed; smooth.doubleValue = coordinator.configuration.smoothing
         refresh()
     }
     @objc private func changeSettings() {
-        coordinator.engine.speed = speed.doubleValue; coordinator.engine.smoothing = smooth.doubleValue
-        coordinator.engine.reversed = reverse.state == .on; coordinator.saveSettings()
+        coordinator.changeSettings(ScrollConfiguration(speed: speed.doubleValue, smoothing: smooth.doubleValue,
+                                                       reversed: reverse.state == .on))
     }
     @objc func showPresetLibrary() {
         let previous = managerScene
@@ -336,8 +336,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let previous = managerScene ?? settingsScene
         let overlay = releasePresetPresentation()
         releaseFocus(in: previous)
-        let store = coordinator.presetStore
-        let manager = PresetManagerController(presets: store.presets, activeID: store.activeID, selectedID: id)
+        let selection = coordinator.presetSelection
+        let manager = PresetManagerController(presets: selection.presets, activeID: selection.activeID, selectedID: id)
         manager.onBack = { [weak self] in self?.showPresetLibrary() }
         manager.onRename = { [weak self] id in self?.showPresetName(renaming: id) }
         manager.onDelete = { [weak self] id in self?.confirmPresetDeletion(id) }
@@ -374,19 +374,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func showPresetName(renaming id: UUID? = nil) {
         let library = presetPresentation as? PresetLibraryController
-        let store = coordinator.presetStore
-        let name = store.presets.first { $0.id == id }?.name ?? ""
-        let captured = coordinator.configuration
+        let edit = coordinator.editPreset(renaming: id)
         var created: SavedScrollPreset?
-        let editor = PresetNameController(renaming: id != nil, name: name, validate: { try store.validateName($0, excluding: id) }, save: { value in
-            if let id { try store.rename(id, to: value) }
-            else { created = try store.save(name: value, configuration: captured) }
-        })
+        let editor = PresetNameController(renaming: id != nil, name: edit.name, validate: edit.validate,
+                                          save: { created = try edit.commit($0) })
         editor.onClose = { [weak self, weak editor] saved in
             guard let self, let editor, self.presetPresentation === editor else { return }
             if saved {
                 self.synchronizeControls()
-                if let manager = self.presetManager, let id, let renamed = store.presets.first(where: { $0.id == id }) {
+                if let manager = self.presetManager, let id, let renamed = self.coordinator.presetSelection.presets.first(where: { $0.id == id }) {
                     self.dismissPresetPresentation()
                     manager.updateName(renamed)
                 } else if library != nil, let created {
@@ -497,7 +493,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private func confirmPresetDeletion(_ id: UUID) {
         guard let window, window.attachedSheet == nil, presetPresentation == nil,
               presetManager != nil,
-              let preset = coordinator.presetStore.presets.first(where: { $0.id == id }) else { return }
+              let preset = coordinator.presetSelection.presets.first(where: { $0.id == id }) else { return }
         let confirmation = PresetDeleteController(name: preset.name)
         confirmation.onCancel = { [weak self, weak confirmation] in
             guard let self, let confirmation, self.presetPresentation === confirmation else { return }
@@ -506,7 +502,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         confirmation.onDelete = { [weak self, weak confirmation] in
             guard let self, let confirmation, self.presetPresentation === confirmation else { return }
             do {
-                try self.coordinator.presetStore.delete(id)
+                try self.coordinator.deletePreset(id)
                 self.synchronizeControls()
                 if let manager = self.presetManager, manager.rows.count > 1 {
                     self.dismissPresetPresentation(restoring: manager.delete)
@@ -531,7 +527,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self else { return }
             if response == .alertFirstButtonReturn {
-                do { try self.coordinator.presetStore.resetCollection(); self.synchronizeControls() }
+                do { try self.coordinator.resetPresets(); self.synchronizeControls() }
                 catch { self.showPresetError(error); return }
             }
             self.showPresetLibrary()
@@ -551,13 +547,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK, let url = panel.url,
                   let id = Bundle(url: url)?.bundleIdentifier else { return }
-            self.coordinator.engine.excluded.insert(id)
-            self.coordinator.saveSettings()
+            self.coordinator.insertExclusion(id)
             self.reloadExclusions()
         }
     }
     func reloadExclusions(animated: Bool = true) {
-        let ids = coordinator.engine.excluded.sorted()
+        let ids = coordinator.excludedIDs.sorted()
         let shouldAnimate = animated && motion.allowsMotion(in: exclusionList)
         let removed = Set(exclusionRows.keys).subtracting(ids)
         let added = ids.filter { exclusionRows[$0] == nil }
@@ -615,6 +610,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     @objc private func removeExclusion(_ sender: NSButton) {
         guard sender.acceptsSettingsInput, let id = sender.identifier?.rawValue,
               let row = exclusionRows[id], sender.isDescendant(of: row) else { return }
-        coordinator.engine.excluded.remove(id); coordinator.saveSettings(); reloadExclusions()
+        coordinator.removeExclusion(id); reloadExclusions()
     }
 }
