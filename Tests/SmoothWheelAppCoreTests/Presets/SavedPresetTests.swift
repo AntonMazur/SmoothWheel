@@ -117,6 +117,7 @@ import Testing
         #expect(coordinator.presetTitle == "Evening — Modified")
         engine.speed = 0.8; engine.smoothing = 0.2; engine.reversed = true
         let wheel = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: -3, wheel2: 0, wheel3: 0))
+        wheel.flags = []
         wheel.location = CGPoint(x: 200, y: 200)
         #expect(engine.handle(type: .scrollWheel, event: wheel) == nil); #expect(engine.isAnimating)
         try coordinator.applySavedPreset(preset.id)
