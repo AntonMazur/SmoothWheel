@@ -4,9 +4,14 @@ import Foundation
 public struct ScrollSmoother {
     public private(set) var remaining = 0.0
     private(set) var velocity = 0.0
-    // Input budget less integer points already emitted. Keeping this independent
-    // of integration preserves fractional endpoints, including exact half ties.
+    package static let burstGap = 0.18
+    private var inputAge = 0.0
+    private var lastDirection: FloatingPointSign?
+    // Input budget less integer points emitted, including fractional credit.
     private var owed = 0.0
+    package var distanceError: Double { abs(owed) }
+    private var deferredTime = 0.0
+    private var impulseSize = 0.0
     private var coastTime = 0.0
     private var awaitingFirstPoint = true
     private var segment: Segment?
@@ -26,7 +31,9 @@ public struct ScrollSmoother {
 
     public mutating func add(_ distance: Double) {
         guard distance.isFinite, distance != 0 else { return }
-        if remaining != 0 && remaining.sign != distance.sign { reset() }
+        if let lastDirection, lastDirection != distance.sign { reset() }
+        lastDirection = distance.sign
+        inputAge = 0
         let starting = remaining == 0
         let next = remaining + distance
         let capped = min(2400, max(-2400, next))
@@ -34,23 +41,63 @@ public struct ScrollSmoother {
         remaining = capped
         coastTime = 0
         segment = nil
-        if starting { velocity = remaining * 4 }
+        impulseSize = abs(remaining)
+        if starting {
+            // Match the 3-point ramp's 50 pt/s onset until the regular
+            // initial velocity catches up. Refills keep their current speed.
+            let speed = max(50, impulseSize * 4)
+            velocity = remaining.sign == .minus ? -speed : speed
+        }
     }
 
     public mutating func step(seconds: Double, smoothing: Double) -> Int32 {
-        guard remaining != 0, seconds > 0, seconds.isFinite else { return 0 }
-        let dt = min(seconds, 1 / 30)
+        guard seconds > 0, seconds.isFinite else { return 0 }
+        ageInput(seconds)
+        guard remaining != 0 else { return 0 }
+        // Keep the single-frame cap. Recover at most one extra quarter
+        // interval per tick and never carry more than one capped step.
+        let limit = 1.0 / 30
+        let dt = min(limit, seconds + min(deferredTime, seconds / 4))
+        deferredTime = min(limit, max(0, deferredTime + (seconds - dt)))
+        return integrate(dt, smoothing: smoothing)
+    }
+
+    // After rounding the last point, monotone motion cannot emit another
+    // packet. Keep the fractional budget available for a prompt refill.
+    package var needsFrame: Bool {
+        remaining != 0 && (awaitingFirstPoint || abs(owed) >= 0.5)
+    }
+
+    package mutating func advanceIdle(seconds: Double, smoothing: Double) {
+        guard !needsFrame, seconds > 0 else { return }
+        ageInput(seconds)
+        guard remaining != 0 else { return }
+        deferredTime = 0
+        _ = integrate(seconds, smoothing: smoothing)
+    }
+
+    private mutating func ageInput(_ seconds: Double) {
+        guard lastDirection != nil else { return }
+        inputAge += seconds
+        if !needsFrame && inputAge >= Self.burstGap { reset() }
+    }
+
+    private mutating func integrate(_ dt: Double, smoothing: Double) -> Int32 {
         let direction = remaining.sign
         // The original onset for a short wheel impulse crossed its first pixel
         // on a 60 ms linear ramp. Preserve that response before the first point.
         // An established glide always uses elapsed-time braking to land.
-        if segment == nil && awaitingFirstPoint && abs(remaining) <= 3 {
+        if segment == nil && awaitingFirstPoint && impulseSize <= 3 {
             segment = Segment(curve: .shortInput, distance: remaining,
                               speed: remaining / 0.06, duration: 0.06)
         }
         var segmentStep = dt
         if segment == nil {
-            let tau = 0.035 + min(1, max(0, smoothing)) * 0.18
+            // Scale by the size at input, never by the decaying remainder.
+            // Limit sparse final packets at high smoothing. The cap reaches
+            // the longest preset time constant at 51 points.
+            let weight = min(1, max(0, (impulseSize - 6) / 45))
+            let tau = 0.035 + min(1, max(0, smoothing)) * 0.18 * weight
             let untilJoin = max(0, 1.75 * tau - coastTime)
             let coastStep = min(dt, untilJoin)
             advanceCoast(seconds: coastStep, omega: 2 / tau)
@@ -73,9 +120,18 @@ public struct ScrollSmoother {
         let emitted = direction == .minus ? min(0, points) : max(0, points)
         if emitted != 0 { awaitingFirstPoint = false }
         owed -= emitted
-        // An exactly paid budget has neither a future packet nor fractional
-        // credit for a later notch. Let the stream stop its clock immediately.
-        if remaining == 0 || owed == 0 { reset() }
+        // A completed curve can still owe a signed fraction to the next
+        // notch. Keep only that credit, never its velocity or time debt.
+        if remaining == 0 || owed == 0 {
+            let credit = owed
+            let age = inputAge
+            reset()
+            if credit != 0 && age < Self.burstGap {
+                owed = credit
+                inputAge = age
+                lastDirection = direction
+            }
+        }
         return Int32(emitted)
     }
 

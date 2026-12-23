@@ -145,3 +145,40 @@ private struct LandingTrial: Codable {
     encoder.outputFormatting = [.sortedKeys]
     try encoder.encode(trials).write(to: directory.appendingPathComponent("scroll-landing.json"))
 }
+
+@Test @MainActor func relaxedSmallNotchPacing() throws {
+    for hz in [60, 120] {
+        for direction: Int32 in [-1, 1] {
+            let trial = try replay("relaxed small notch", inputs: [WheelInput(timeMs: 1, y: direction)],
+                                   hz: hz, speed: 1.2, smoothing: 0.8)
+            #expect(trial.totalY == 4 * Int(direction))
+            let last = try #require(trial.frames.last)
+            #expect(last.timeMs - 1 <= 120)
+            for (a, b) in zip(trial.frames, trial.frames.dropFirst()) {
+                #expect(b.timeMs - a.timeMs <= 50.001)
+            }
+        }
+    }
+}
+
+@Test @MainActor func slowFractionalNotchesKeepDistanceAcrossClockPauses() throws {
+    let inputs = (0..<10).map { WheelInput(timeMs: 1 + Double($0) * 100, y: 1) }
+    for hz in [60, 120] {
+        for speed in [1.2, 1.5, 1.7] {
+            let trial = try replay("fractional burst", inputs: inputs, hz: hz, speed: speed, smoothing: 0.8)
+            #expect(trial.totalY == Int((30 * speed).rounded()))
+        }
+    }
+}
+
+@Test @MainActor func lateTickDoesNotApplyPreReversalTime() throws {
+    // At 120 Hz, ticks 6...10 are missing. Tick 11 lands 1 ms after reversal.
+    let reversalTime = 11.0 * 1000 / 120 - 1
+    let reverse = WheelInput(timeMs: reversalTime, y: -30)
+    let fresh = try replay("fresh", inputs: [reverse], hz: 120)
+    let late = try replay("late reversal", inputs: [WheelInput(timeMs: 1, y: 30), reverse],
+                          hz: 120, skipTicks: Set(6...10))
+    let reversed = late.frames.filter { $0.timeMs >= reversalTime }
+    #expect(reversed.map(\.y) == fresh.frames.map(\.y))
+    #expect(reversed.map(\.timeMs) == fresh.frames.map(\.timeMs))
+}

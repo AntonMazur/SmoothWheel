@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import ScrollCore
 
@@ -197,4 +198,121 @@ func fractionalMotionSurvivesBrakeRefillAndReversal(smoothing: Double) {
             #expect(smoother.remaining == 0)
         }
     }
+}
+
+@Test(arguments: [60.0, 120.0])
+func smallImpulsePacing(hz: Double) {
+    for distance in [3.0, 3.01, 3.3, 3.6, 4.5, 6.0] {
+        var smoother = ScrollSmoother()
+        smoother.add(distance)
+        var frames: [Int] = []
+        var total = 0
+        for tick in 1...Int(hz) {
+            let points = smoother.step(seconds: 1 / hz, smoothing: 0.8)
+            if points != 0 { frames.append(tick) }
+            total += Int(points)
+        }
+        #expect(total == Int(distance.rounded()))
+        #expect((frames.first ?? 999) <= Int(ceil(0.020 * hz)) + 1)
+        #expect((frames.last ?? 999) <= Int(0.120 * hz))
+        for (a, b) in zip(frames, frames.dropFirst()) {
+            #expect(Double(b - a) / hz <= 0.050)
+        }
+    }
+}
+
+@Test func delayedFrameRecoversTimeGradually() {
+    var delayed = ScrollSmoother()
+    delayed.add(500)
+    var reference = delayed
+    _ = delayed.step(seconds: 0.050, smoothing: 0.45)
+    for _ in 0..<6 { _ = reference.step(seconds: 1 / 120, smoothing: 0.45) }
+    #expect(delayed.remaining > reference.remaining)
+    for _ in 0..<8 {
+        _ = delayed.step(seconds: 1 / 120, smoothing: 0.45)
+        _ = reference.step(seconds: 1 / 120, smoothing: 0.45)
+        #expect(delayed.remaining >= reference.remaining - 0.000001)
+    }
+    #expect(abs(delayed.remaining - reference.remaining) < 0.000001)
+}
+
+@Test(arguments: [-3.6, 3.6, -90.4, 90.4])
+func idleRefillMatchesContinuousIntegration(distance: Double) {
+    var idle = ScrollSmoother()
+    idle.add(distance)
+    var last: Int32 = 0
+    for _ in 0..<120 where idle.needsFrame {
+        last = idle.step(seconds: 1 / 120, smoothing: 0.8)
+    }
+    #expect(last != 0)
+    #expect(!idle.needsFrame)
+    #expect(idle.remaining != 0)
+    for ticks in [1, 120] {
+        var sleeping = idle
+        var running = idle
+        sleeping.advanceIdle(seconds: Double(ticks) / 120, smoothing: 0.8)
+        for _ in 0..<ticks {
+            #expect(running.step(seconds: 1 / 120, smoothing: 0.8) == 0)
+        }
+        #expect(abs(sleeping.remaining - running.remaining) < 0.000001)
+        sleeping.add(distance)
+        running.add(distance)
+        for _ in 0..<120 {
+            let expected = running.step(seconds: 1 / 120, smoothing: 0.8)
+            #expect(sleeping.step(seconds: 1 / 120, smoothing: 0.8) == expected)
+        }
+    }
+}
+
+@Test(arguments: [60, 120])
+func slowBurstKeepsFractionalCredit(hz: Int) {
+    for speed in [1.2, 1.5, 1.7] {
+        for sign in [-1.0, 1.0] {
+            var smoother = ScrollSmoother()
+            var total = 0
+            for _ in 0..<100 {
+                smoother.add(sign * speed * 3)
+                var ticks = 0
+                while smoother.needsFrame && ticks < hz / 10 {
+                    total += Int(smoother.step(seconds: 1 / Double(hz), smoothing: 0.8))
+                    ticks += 1
+                }
+                smoother.advanceIdle(seconds: Double(hz / 10 - ticks) / Double(hz), smoothing: 0.8)
+            }
+            for _ in 0..<hz { total += Int(smoother.step(seconds: 1 / Double(hz), smoothing: 0.8)) }
+            #expect(total == Int((sign * speed * 300).rounded()))
+        }
+    }
+}
+
+@Test func creditExpiresOnPauseCancellationAndReversal() {
+    var initial = ScrollSmoother()
+    initial.add(3.6)
+    for _ in 0..<12 { _ = initial.step(seconds: 1 / 120, smoothing: 0.8) }
+    #expect(abs(initial.distanceError - 0.4) < 0.000001)
+    for action in ["pause", "cancel", "reverse", "continue"] {
+        var smoother = initial
+        if action == "pause" { smoother.advanceIdle(seconds: 0.2, smoothing: 0.8) }
+        if action == "cancel" { smoother.reset() }
+        smoother.add(action == "reverse" ? -3.6 : 3.6)
+        var total = 0
+        for _ in 0..<24 { total += Int(smoother.step(seconds: 1 / 120, smoothing: 0.8)) }
+        let expected = action == "reverse" ? -4 : (action == "continue" ? 3 : 4)
+        #expect(total == expected)
+    }
+}
+
+@Test func maximumSmoothingKeepsMediumPacketsMoving() {
+    var smoother = ScrollSmoother()
+    smoother.add(30)
+    var previous = 0, total = 0
+    for tick in 1...120 {
+        let points = smoother.step(seconds: 1 / 120, smoothing: 1)
+        if points != 0 {
+            #expect(tick - previous <= 6)
+            previous = tick
+            total += Int(points)
+        }
+    }
+    #expect(total == 30)
 }

@@ -6,7 +6,7 @@ import QuartzCore
 public final class ScrollFrameClock {
     public init() {}
     private final class Target: NSObject {
-        let handler: () -> Void
+        var handler: () -> Void
         init(handler: @escaping () -> Void) { self.handler = handler }
         var timestamp: Double?
         @available(macOS 14.0, *)
@@ -15,13 +15,16 @@ public final class ScrollFrameClock {
             handler()
         }
     }
+    private var setPaused: ((Bool) -> Void)?
+    package private(set) var displayLinkStarts = 0
+    package private(set) var nominalInterval: Double?
     private var invalidate: (() -> Void)?
     private var target: Target?
     private var displayID: CGDirectDisplayID?
     private var displayBounds: CGRect?
     public private(set) var mode = "stopped"
     package var targetTimestamp: Double? { target?.timestamp }
-    public var isRunning: Bool { invalidate != nil }
+    public var isRunning: Bool { mode != "stopped" }
 
     /// Fast path for subsequent notches: no CoreGraphics or AppKit screen lookup.
     public func isTracking(_ point: CGPoint) -> Bool {
@@ -32,6 +35,12 @@ public final class ScrollFrameClock {
     public func start(at point: CGPoint, handler: @escaping () -> Void) {
         precondition(Thread.isMainThread)
         if isTracking(point) { return }
+        if !isRunning, let setPaused, let target, displayBounds?.contains(point) == true {
+            target.handler = handler
+            mode = "displayLink"
+            setPaused(false)
+            return
+        }
         var display = CGMainDisplayID()
         var count: UInt32 = 0
         if CGGetDisplaysWithPoint(point, 1, &display, &count) != .success || count == 0 { display = CGMainDisplayID() }
@@ -44,12 +53,16 @@ public final class ScrollFrameClock {
             let link = screen.displayLink(target: target, selector: #selector(Target.frame(_:)))
             let maximum = Float(max(30, screen.maximumFramesPerSecond))
             link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, maximum), maximum: maximum, preferred: maximum)
+            nominalInterval = 1 / Double(maximum)
+            displayLinkStarts += 1
+            setPaused = { link.isPaused = $0 }
             link.add(to: .main, forMode: .common)
             invalidate = { link.invalidate() }
             mode = "displayLink"
         } else {
             // macOS 13 compatibility; modern systems use the display link above.
             let rate = Double(max(30, screen?.maximumFramesPerSecond ?? 60))
+            nominalInterval = 1 / rate
             let timer = Timer(timeInterval: 1 / rate, repeats: true) { [weak target] _ in target?.handler() }
             timer.tolerance = 0.0005
             RunLoop.main.add(timer, forMode: .common)
@@ -58,9 +71,20 @@ public final class ScrollFrameClock {
         }
     }
 
+    /// Keep the display binding across ordinary idle gaps only.
+    package func pause() {
+        precondition(Thread.isMainThread)
+        guard let setPaused else { stop(); return }
+        setPaused(true)
+        target?.timestamp = nil
+        target?.handler = {}
+        mode = "stopped"
+    }
+
     public func stop() {
         precondition(Thread.isMainThread)
         invalidate?(); invalidate = nil
+        setPaused = nil; nominalInterval = nil
         target = nil; displayID = nil; displayBounds = nil; mode = "stopped"
     }
     deinit { invalidate?() }

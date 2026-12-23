@@ -141,8 +141,13 @@ final class ScrollEngine: NSObject {
         }
         if decision.resetMotion { cancelMotion() }
         let modifiers = ScrollEventStream.meaningfulModifiers(event.flags)
-        if stream.hasPendingFrames && modifiers != stream.modifiers { resetInput() }
-        guard stream.acceptEligibleWheel(event, modifiers: modifiers) else {
+        if modifiers != stream.modifiers {
+            if stream.hasPendingFrames { resetInput() }
+            else { stream.reset() }
+        } else if !frameClock.isRunning {
+            stream.advanceIdle(seconds: now - lastFrame)
+        }
+        guard stream.acceptEligibleWheel(event, modifiers: modifiers, at: now) else {
             cancelMotion(); routing.useNativeForBurst()
             return Unmanaged.passUnretained(event)
         }
@@ -150,7 +155,7 @@ final class ScrollEngine: NSObject {
         diagnostics?.acceptedWheel()
         if !frameClock.isRunning {
             lastFrame = uptime()
-            diagnostics?.glideStarted()
+            diagnostics?.glideStarted(at: now)
         }
         if !frameClock.isTracking(event.location) {
             lastTargetTimestamp = nil
@@ -159,7 +164,7 @@ final class ScrollEngine: NSObject {
                 tick(targetTimestamp: frameClock.targetTimestamp)
             }
         }
-        diagnostics?.clockMode(frameClock.mode)
+        diagnostics?.clockMode(frameClock.mode, starts: frameClock.displayLinkStarts)
         return nil
     }
 
@@ -169,7 +174,7 @@ final class ScrollEngine: NSObject {
         guard enabled else { resetInput(); return }
         // Sleep, a long suspension, or a blocked run loop must not replay stale momentum.
         guard elapsed < 0.5 else { resetInput(); return }
-        diagnostics?.frameInterval(elapsed)
+        diagnostics?.frameInterval(elapsed, nominal: frameClock.nominalInterval)
         // Arrival jitter can alternate long and short steps even at a steady
         // refresh rate. Integrate successive presentation times on this link.
         // The first frame and timer fallback use actual time since input/tick.
@@ -179,11 +184,16 @@ final class ScrollEngine: NSObject {
             if interval > 0 && interval < 0.5 { step = interval }
         }
         lastTargetTimestamp = targetTimestamp
-        if let event = stream.nextFrame(seconds: step) {
-            diagnostics?.output(event, at: now)
+        if let event = stream.nextFrame(seconds: step, at: now) {
+            diagnostics?.output(event, at: now, reversal: stream.reversalLatency)
             postEvent(event)
         }
-        if !stream.hasPendingFrames { frameClock.stop(); motionRecipient = nil; diagnostics?.flush() }
+        if !stream.hasPendingFrames {
+            diagnostics?.completed(error: stream.distanceError)
+            frameClock.pause()
+            motionRecipient = nil
+            diagnostics?.flush()
+        }
     }
 
     @objc private func applicationChanged() {
@@ -193,11 +203,9 @@ final class ScrollEngine: NSObject {
 
     func cancel() { resetInput() }
     private func cancelMotion() {
-        if frameClock.isRunning {
-            if stream.hasPendingFrames { diagnostics?.glideInterrupted() }
-            frameClock.stop()
-            stream.reset()
-        }
+        if stream.hasPendingFrames { diagnostics?.glideInterrupted() }
+        frameClock.stop()
+        stream.reset()
         motionRecipient = nil
         diagnostics?.flush()
     }

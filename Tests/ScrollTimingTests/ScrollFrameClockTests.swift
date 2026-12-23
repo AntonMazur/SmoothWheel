@@ -36,3 +36,28 @@ import ScrollTiming
     clock.stop()
     #expect(frames > stoppedCount)
 }
+
+@Test @MainActor func idleClockReusesLinkUntilInvalidated() {
+    guard #available(macOS 14.0, *) else { return }
+    _ = NSApplication.shared
+    let bounds = CGDisplayBounds(CGMainDisplayID())
+    let point = CGPoint(x: bounds.midX, y: bounds.midY)
+    let clock = ScrollFrameClock()
+    defer { clock.stop() }
+    var frames = 0
+    clock.start(at: point) { frames += 1000 }
+    clock.pause()
+    #expect(!clock.isRunning)
+    #expect(clock.targetTimestamp == nil)
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    #expect(frames == 0)
+    clock.start(at: point) { frames += 1 }
+    #expect(clock.displayLinkStarts == 1)
+    let deadline = Date(timeIntervalSinceNow: 1)
+    while frames == 0 && Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01)) }
+    #expect(frames > 0 && frames < 1000)
+    clock.pause()
+    clock.stop()
+    clock.start(at: point) {}
+    #expect(clock.displayLinkStarts == 2)
+}
