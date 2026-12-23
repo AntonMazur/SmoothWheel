@@ -7,7 +7,8 @@ struct PresetEdit {
     let commit: (String) throws -> SavedScrollPreset?
 }
 
-@MainActor final class SettingsCommands {
+// Synchronous operations on the session’s main run loop, like ScrollEngine.
+final class SettingsCommands {
     private let engine: ScrollEngine
     private let defaults: UserDefaults
     let presetStore: SavedPresetStore
