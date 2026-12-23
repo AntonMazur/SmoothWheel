@@ -82,3 +82,24 @@ Opt-in diagnostics report `firstOutput` (count, p95Ms, maximumMs) from the routi
 The distributions also include nearest-rank `p99Ms`. `reversalLatency` measures time from an active axis reversal to its first moving packet (the longer wait if both axes reverse and resume together). `maximumDistanceErrorPoints` records the largest absolute remaining rounding credit across axes when a glide stops, excluding cancelled motion and distance beyond the backlog cap. Use the burst replays to check accumulated distance.
 
 `displayLinkStarts` counts new display links, excluding resumes and the macOS 13 timer. `frameJitter` measures absolute deviation of active tick intervals from the nominal display period. `estimatedMissedFrames` counts extra nominal periods rounded to the nearest refresh over the same first 20,000 active intervals. Adaptive refresh can contribute to both values. Neither measures frames rendered by other applications.
+
+## Automation checks
+
+Use a clean checkout on macOS 26. Run `python3 scripts/tests/test_automation.py` for tooling tests or `python3 scripts/ci.py` to reproduce the full job. The latter replaces generated reports and the local build ZIP. It sets CI mode and disables snapshot recording. It runs tooling, Swift tests, optimized measurements and the release build in sequence even if an earlier stage fails. Any failed stage or missing required output fails the job. Inspect `artifacts/stages.json` and the corresponding XML, coverage, snapshot and measurement reports.
+
+The macOS job runs for pull requests and pushes to main. Only changes confined to README.md, CONTRIBUTING.md and Markdown under docs/ take the diff and local-link path. The link check covers inline relative Markdown links, excluding anchors. Unknown paths trigger all checks. Superseded PR jobs cancel. The job keeps test evidence for 14 days. Selecting the macos job as a required check is a separate repository setting.
+
+The three asynchronous resolver tests run together in a dedicated process to keep synchronous AppKit work off their main run loop. Their profiles join the coverage merge and their report contributes to the functional count. The old and new targets overlap in the stale-result test, so pointer containment alone cannot pass it. For repeated focused checks use the following command after a full build.
+
+```sh
+swift test --disable-sandbox --build-system native --manifest-cache local --scratch-path .build-coverage --enable-code-coverage --skip-build --filter 'slowLookupDoesNotBlock|displayFramesContinue|resolverKeepsValid'
+```
+
+For a new change run `./scripts/plan.sh scroll-fix` and then `./scripts/plan.sh --check docs/plans/YYYY-MM-DD-scroll-fix.md` with the created filename. The validator checks required sections and nonempty criteria fields. Record actual approval separately. Use the PR template to summarize the decision, evidence and remaining work.
+
+
+### Display-independent snapshot fixture
+
+Use `./scripts/test.sh` for the reviewed 560 × 660 point window captures. The snapshot process alone runs with a macOS sandbox profile that denies the active WindowServer connection. This keeps display-dependent pixel alignment out of the one-pixel-per-point bitmap and the corresponding layout JSON. The fixture still builds the real settings window, renders all states and checks native controls. Direct `swift test` without that profile can produce different bounds on a Retina display.
+
+The native keyboard, display clock and transition checks retain their normal graphical session. Both UI processes contribute JUnit reports and coverage. A missing sandbox tool, failed capture or missing comparison fails the run. If a future macOS release removes sandbox-exec, review a replacement fixture before migrating. Never substitute a different baseline or silently skip a state.

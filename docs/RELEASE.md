@@ -28,3 +28,20 @@ Keep the architecture, minimum macOS, signing status, and first-launch caveats c
 Run `./scripts/measure-engine.sh` as well as the functional/UI checks. Export the public allowlist with `python3 scripts/export-public-metrics.py --version <version>`. Add `--runtime-report <local-report.json>` when a matching physical-wheel session is available. Review `docs/metrics/v<version>.json` before publication. The export includes aggregate timings, coverage and methodology. It excludes raw app routing, PIDs, note contents, recordings, credentials and local paths. Keep the source session immutable while preparing the release. Compare performance only across matched runs.
 
 Publish the verified app ZIP, source ZIP, aggregate metrics JSON and SHA-256 manifest at an immutable version tag. Check the uploaded asset hash, update the Homebrew cask’s version/checksum and the separately maintained website download, and verify both public download paths. Preserve older release assets.
+
+## Read-only candidate rehearsal
+
+After review, prepare the version and increment the build in build.sh, update the first version heading of CHANGELOG.md and commit the intended public inputs. Dispatch **Prepare release candidate** on main with the exact full SHA and unused X.Y.Z. The workflow has read-only repository access. It creates no tags or releases. The local equivalent requires a clean full checkout with current tags on an Apple Silicon Mac running macOS 26.
+
+```sh
+set -e
+version=0.5.1  # replace with the reviewed, untagged version
+revision=$(git rev-parse HEAD)
+python3 scripts/verify-release.py "$version" "$revision" --preflight
+python3 scripts/ci.py
+python3 scripts/verify-release.py "$version" "$revision"
+```
+
+Use a fresh checkout for a new rehearsal. An existing candidate is never overwritten. The scripts compare the version and build to the latest numeric release tag in the checkout, check the extracted app and its ad-hoc signature, verify tracked source contents and stage aggregate metrics. Source packaging excludes local plans except the template. Review all tracked public inputs before inclusion. The ZIP, source ZIP, versioned JSON and SHA256SUMS appear in `artifacts/candidate/` only after verification. The separate `artifacts/release-check.json` identifies the revision and hashes. Review the archive and metrics before any distribution. This rehearsal does not establish notarization, first launch, physical-wheel validation or Homebrew installation and upgrade behavior.
+
+Publication still needs explicit authorization. Recheck remote tag availability and the reviewed hashes before promoting the same bytes. Verify downloaded assets before coordinating the tap and site. If a downstream step fails, preserve the published assets and resume the incomplete steps only.

@@ -7,23 +7,42 @@ import Testing
 private let chatTarget = ScrollTarget(owner: "chat", bounds: CGRect(x: 0, y: 0, width: 500, height: 500))
 private let otherTarget = ScrollTarget(owner: "messenger", bounds: CGRect(x: 600, y: 0, width: 300, height: 500))
 
-@Test @MainActor func displayFramesContinueWhileTargetProcessIsUnresponsive() async {
+// A buffered signal also covers callbacks that arrive before the test suspends.
+// The deadline bounds failure only. No polling or run-loop sleeps.
+private final class Signal: Sendable {
+    private let pair = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+
+    func fire() { pair.continuation.yield(()) }
+
+    func received() async -> Bool {
+        let end = DispatchWorkItem { [pair] in pair.continuation.finish() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2, execute: end)
+        defer { end.cancel() }
+        var iterator = pair.stream.makeAsyncIterator()
+        return await iterator.next() != nil
+    }
+}
+
+@Test @MainActor func displayFramesContinueWhileTargetProcessIsUnresponsive() async throws {
     _ = NSApplication.shared
     let gate = DispatchSemaphore(value: 0)
-    let started = DispatchSemaphore(value: 0)
+    let started = Signal(), thirdFrame = Signal()
     let resolver = ScrollTargetResolver { _ in
-        started.signal()
-        _ = gate.wait(timeout: .now() + 2)
+        started.fire()
+        #expect(gate.wait(timeout: .now() + 2) == .success)
         return chatTarget
     }
     let clock = ScrollFrameClock()
+    defer { clock.stop(); resolver.stop(); gate.signal() }
     var frames = 0
     resolver.start(at: CGPoint(x: 10, y: 10))
-    #expect(await waitFor { started.wait(timeout: .now()) == .success })
-    clock.start(at: .zero) { frames += 1 }
-    // The target worker is still waiting; the real display clock must keep ticking.
-    #expect(await waitFor { frames >= 3 })
-    clock.stop(); resolver.stop(); gate.signal()
+    try #require(await started.received())
+    clock.start(at: .zero) {
+        frames += 1
+        if frames == 3 { thirdFrame.fire() }
+    }
+    try #require(await thirdFrame.received())
+    #expect(frames >= 3)
 }
 
 @Test func inactiveExcludedWindowIsNativeAndOtherWindowIsSmooth() {
@@ -62,59 +81,61 @@ private let otherTarget = ScrollTarget(owner: "messenger", bounds: CGRect(x: 600
     #expect(routing.decide(target: chatTarget, excluded: ["chat"], time: 0.02).mode == .native)
 }
 
-@MainActor private func waitFor(_ condition: () -> Bool) async -> Bool {
-    let deadline = Date(timeIntervalSinceNow: 2)
-    while Date() < deadline {
-        if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(5))
-    }
-    return false
-}
-
-@Test @MainActor func slowLookupDoesNotBlockInputAndStaleResultsCannotWin() async {
+@Test(arguments: [false, true])
+@MainActor func slowLookupDoesNotBlockInputAndStaleResultsCannotWin(restart: Bool) async throws {
     let gate = DispatchSemaphore(value: 0)
-    let started = DispatchSemaphore(value: 0)
+    let started = Signal(), published = Signal()
     let resolver = ScrollTargetResolver { point in
-        started.signal()
-        _ = gate.wait(timeout: .now() + 1)
-        return ScrollTarget(owner: point.x < 500 ? "old" : "new", bounds: CGRect(x: point.x, y: 0, width: 100, height: 100))
+        if point.x < 500 {
+            started.fire()
+            #expect(gate.wait(timeout: .now() + 1) == .success)
+            // Both targets cover the new pointer. Only generation rejection can protect it.
+            return ScrollTarget(owner: "old", bounds: CGRect(x: 0, y: 0, width: 900, height: 500))
+        }
+        return otherTarget
     }
+    defer { gate.signal(); resolver.stop() }
     var owners: [String] = []
-    resolver.onChange = { if let owner = $0?.owner { owners.append(owner) } }
-    resolver.start(at: CGPoint(x: 10, y: 10))
-    // Let the first request enter the worker. The main actor remains available.
-    #expect(await waitFor { started.wait(timeout: .now()) == .success })
-    resolver.invalidate(at: CGPoint(x: 600, y: 10))
-    #expect(resolver.target(at: CGPoint(x: 10, y: 10)) == nil)
-    gate.signal(); gate.signal()
-    #expect(await waitFor { resolver.target(at: CGPoint(x: 600, y: 10))?.owner == "new" })
-    #expect(!owners.contains("old"))
+    resolver.onChange = { target in
+        guard let owner = target?.owner else { return }
+        owners.append(owner)
+        if owner == otherTarget.owner { published.fire() }
+    }
+    let first = CGPoint(x: 10, y: 10), next = CGPoint(x: 600, y: 10)
+    resolver.start(at: first)
+    try #require(await started.received())
+    if restart {
+        resolver.stop()
+        resolver.start(at: next)
+    } else {
+        resolver.invalidate(at: next)
+    }
+    #expect(resolver.target(at: first) == nil)
+    gate.signal()
+    try #require(await published.received())
+    #expect(resolver.target(at: next) == otherTarget)
+    #expect(owners == [otherTarget.owner])
     resolver.stop()
-    #expect(resolver.target(at: CGPoint(x: 600, y: 10)) == nil)
+    #expect(resolver.target(at: next) == nil)
 }
 
-@Test @MainActor func resolverKeepsValidSnapshotAcrossTransientFailuresAndStopsCleanly() async {
-    // Outside the app rectangle the probe fails, while a still-valid in-window
-    // snapshot can be read synchronously without waiting on the worker.
-    let failNext = DispatchSemaphore(value: 0)
-    let failed = DispatchSemaphore(value: 0)
-    let resolver = ScrollTargetResolver { point in
-        if failNext.wait(timeout: .now()) == .success {
-            failed.signal(); return nil
-        }
-        return point.x < 500 ? chatTarget : nil
-    }
-    resolver.start(at: CGPoint(x: 10, y: 10))
-    #expect(await waitFor { resolver.target(at: CGPoint(x: 10, y: 10)) != nil })
-    failNext.signal()
-    resolver.request(at: CGPoint(x: 10, y: 10))
-    #expect(await waitFor { failed.wait(timeout: .now()) == .success })
-    #expect(resolver.target(at: CGPoint(x: 10, y: 10))?.owner == "chat")
+@Test @MainActor func resolverKeepsValidSnapshotAcrossTransientFailuresAndStopsCleanly() async throws {
+    let initial = Signal(), failed = Signal()
+    let resolver = ScrollTargetResolver { point in point.x == 10 ? chatTarget : nil }
+    defer { resolver.stop() }
+    resolver.onChange = { if $0 == chatTarget { initial.fire() } }
+    // Wait for main-thread delivery, not just the background lookup returning nil.
+    resolver.onProbe = { _, success in if !success { failed.fire() } }
+    let first = CGPoint(x: 10, y: 10)
+    resolver.start(at: first)
+    try #require(await initial.received())
+    resolver.request(at: CGPoint(x: 11, y: 10))
+    try #require(await failed.received())
+    #expect(resolver.target(at: first) == chatTarget)
     for x in 10..<400 { resolver.request(at: CGPoint(x: x, y: 10)) }
-    #expect(resolver.target(at: CGPoint(x: 100, y: 10))?.owner == "chat")
+    #expect(resolver.target(at: CGPoint(x: 100, y: 10)) == chatTarget)
     resolver.request(at: CGPoint(x: 700, y: 10))
     #expect(resolver.target(at: CGPoint(x: 700, y: 10)) == nil)
     resolver.stop()
-    try? await Task.sleep(for: .milliseconds(60))
-    #expect(resolver.target(at: CGPoint(x: 10, y: 10)) == nil)
+    #expect(resolver.target(at: first) == nil)
 }

@@ -45,3 +45,7 @@ Preserve existing state ownership and lifecycle contracts when crossing module b
 For each change, map files to responsibilities, identify consumers and dependency direction, and choose the matching test targets. Keep a new feature inside existing modules when their responsibilities fit. New targets, dependencies, languages, or shared components require a rationale in the reviewed proposal; implementation must not silently introduce a parallel architecture.
 
 Follow [the implementation workflow](IMPLEMENTATION.md), [the design system](../design/README.md), and [testing and measurement](TESTING.md). Update this map when an approved structural change lands. The private website and public Homebrew tap are separate repositories; app code and public source archives must remain independent of private website files.
+
+## Development automation
+
+The local plan command and PR template link review to evidence. The read-only workflows in .github/workflows call scripts/ci.py, which invokes the existing test, measurement and build scripts and verifies their outputs. scripts/tests/test_automation.py exercises those contracts with temporary fixtures. The manual release-candidate workflow calls scripts/verify-release.py around the same checks. It consumes a single build and stages only verified payloads, apart from diagnostics. These tools depend on the existing Python standard library, Git and macOS toolchain. No Swift target depends on them.

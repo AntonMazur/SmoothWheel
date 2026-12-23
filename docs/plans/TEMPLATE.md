@@ -2,6 +2,8 @@
 
 Copy to `docs/plans/YYYY-MM-DD-short-name.md`. Replace the prompts; remove sections that do not apply with a short reason. Follow [the workflow](../IMPLEMENTATION.md).
 
+Create with `./scripts/plan.sh scroll-fix`. Before review, run `./scripts/plan.sh --check docs/plans/YYYY-MM-DD-scroll-fix.md`. Remove unused criteria rows and keep private notes local.
+
 ## Status and scope
 - Request / issue:
 - Design review: draft
