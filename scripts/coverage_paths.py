@@ -2,9 +2,9 @@
 from pathlib import Path
 
 APP_FILES = {
-    'ScrollEngine.swift': 'Sources/SmoothWheelAppCore/ScrollEngine.swift',
-    'SavedScrollPreset.swift': 'Sources/SmoothWheelAppCore/SavedScrollPreset.swift',
-    'SavedPresetStore.swift': 'Sources/SmoothWheelAppCore/SavedPresetStore.swift',
+    'ScrollEngine.swift': 'Sources/SmoothWheelAppCore/Engine/ScrollEngine.swift',
+    'SavedScrollPreset.swift': 'Sources/SmoothWheelAppCore/Presets/SavedScrollPreset.swift',
+    'SavedPresetStore.swift': 'Sources/SmoothWheelAppCore/Presets/SavedPresetStore.swift',
 }
 
 

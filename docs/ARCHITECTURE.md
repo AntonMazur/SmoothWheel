@@ -16,6 +16,23 @@ The dependency graph has no edge from engine modules back to the UI/coordinator.
 
 Preserve existing state ownership and lifecycle contracts when crossing module boundaries. Input/frame callbacks stay bounded; asynchronous resolution and diagnostic writing must not block them. The detailed invariants are in [AGENTS.md](../AGENTS.md).
 
+### Source layout
+
+Within ScrollEvents, `Recipients/` groups recipient lookup and the registry. Packet conversion and routing state stay at the target root. SmoothWheelAppCore groups related files inside one target.
+
+| Directory | Responsibility |
+| --- | --- |
+| Application | App session, dependency wiring and recovery |
+| Engine | Main-run-loop input and frame coordination |
+| Diagnostics | Opt-in recording and aggregate output |
+| Menu | Quick controls and shortcut registration |
+| Presets | Configuration, validation and persistence |
+| Settings | Window, motion and surfaces, with library and dialog controllers in Settings/Presets |
+| Design | Shared controls and generated tokens |
+| Updates | Version checking and release notes |
+
+Tests follow the corresponding responsibilities. Keep `SnapshotSupport.swift` beside `Snapshots/` because it resolves fixtures relative to its own path. File-level coverage uses exact paths in `scripts/coverage_paths.py`.
+
 ### Saved presets
 
 `SavedScrollPreset.swift` defines the configuration value, stable identity, names, and validation. `SavedPresetStore.swift` owns one bounded, versioned UserDefaults collection and selection metadata. `AppDelegate` owns that store and applies a selected configuration through the existing engine settings/cancellation path. The current scalar settings remain the source used at launch; saving or managing a preset does not enable smoothing or change exclusions.
@@ -29,8 +46,8 @@ Preserve existing state ownership and lifecycle contracts when crossing module b
 | Path | Purpose |
 | --- | --- |
 | `design/tokens/soft-form.json` | Shared Soft Form design-token source |
-| `Sources/SmoothWheelAppCore/DesignTokens.swift` | Generated native tokens; regenerate using `scripts/generate-design-tokens.py` |
-| `Sources/SmoothWheelAppCore/DesignSystem.swift` | Reusable native surfaces, buttons, switches, sliders, and preset control |
+| `Sources/SmoothWheelAppCore/Design/DesignTokens.swift` | Generated native tokens; regenerate using `scripts/generate-design-tokens.py` |
+| `Sources/SmoothWheelAppCore/Design/DesignSystem.swift` | Reusable native surfaces, buttons, switches, sliders, and preset control |
 | `Resources` | App bundle metadata and brand assets |
 | `Tests/ScrollCoreTests`, `Tests/ScrollEventsTests`, `Tests/ScrollTimingTests` | Tests for their corresponding production modules |
 | `Tests/SmoothWheelAppCoreTests` | Production-coordinator regressions, measurements, diagnostics, and UI snapshots |
