@@ -14,6 +14,10 @@ public final class ScrollEventStream {
     public var reversed = false
     private var vertical = ScrollSmoother()
     private var horizontal = ScrollSmoother()
+    private var verticalReversal: Double?
+    private var horizontalReversal: Double?
+    package private(set) var reversalLatency: Double?
+    package var distanceError: Double { max(vertical.distanceError, horizontal.distanceError) }
     private var prepared = false
     private var flags: CGEventFlags = []
     private let makeEvent: (Int32, Int32) -> CGEvent?
@@ -72,7 +76,7 @@ public final class ScrollEventStream {
     }
 
     /// The coordinator already checked the marker and bypass fields before recipient routing.
-    package func acceptEligibleWheel(_ event: CGEvent, modifiers: CGEventFlags) -> Bool {
+    package func acceptEligibleWheel(_ event: CGEvent, modifiers: CGEventFlags, at time: Double? = nil) -> Bool {
         let y = Self.pixels(of: event, axis: 1)
         let x = Self.pixels(of: event, axis: 2)
         guard y.isFinite, x.isFinite, y != 0 || x != 0 else { return false }
@@ -82,22 +86,42 @@ public final class ScrollEventStream {
         }
         flags = modifiers
         let scale = Self.baseSpeedMultiplier * min(3, max(0.3, speed)) * (reversed ? -1.0 : 1.0)
+        if y != 0, vertical.remaining != 0, vertical.remaining.sign != (y * scale).sign {
+            verticalReversal = time
+        }
+        if x != 0, horizontal.remaining != 0, horizontal.remaining.sign != (x * scale).sign {
+            horizontalReversal = time
+        }
         vertical.add(y * scale); horizontal.add(x * scale)
         return true
     }
 
-    public func nextFrame(seconds: Double) -> CGEvent? {
+    public func nextFrame(seconds: Double, at time: Double? = nil) -> CGEvent? {
+        // A delayed display tick may span time before a direction change.
+        // Limit only the reversed axis. The other axis keeps its full step.
+        func interval(_ reversal: Double?) -> Double {
+            guard let time, let reversal else { return seconds }
+            return min(seconds, max(0, time - reversal))
+        }
+        reversalLatency = nil
         // Commit the integration only after the replacement allocation succeeds.
         var nextVertical = vertical
         var nextHorizontal = horizontal
-        let y = nextVertical.step(seconds: seconds, smoothing: smoothing)
-        let x = nextHorizontal.step(seconds: seconds, smoothing: smoothing)
-        if x == 0 && y == 0 {
-            vertical = nextVertical; horizontal = nextHorizontal
-            if !hasPendingFrames { prepared = false }
-            return nil
+        let y = nextVertical.step(seconds: interval(verticalReversal), smoothing: smoothing)
+        let x = nextHorizontal.step(seconds: interval(horizontalReversal), smoothing: smoothing)
+        var event: CGEvent?
+        if x != 0 || y != 0 {
+            guard let frame = makeFrame(x: x, y: y) else { return nil }
+            event = frame
+            if let time {
+                if y != 0, let start = verticalReversal { reversalLatency = time - start }
+                if x != 0, let start = horizontalReversal {
+                    reversalLatency = max(reversalLatency ?? 0, time - start)
+                }
+            }
         }
-        guard let event = makeFrame(x: x, y: y) else { return nil }
+        if y != 0 || !nextVertical.needsFrame { verticalReversal = nil }
+        if x != 0 || !nextHorizontal.needsFrame { horizontalReversal = nil }
         vertical = nextVertical; horizontal = nextHorizontal
         if !hasPendingFrames { prepared = false }
         return event
@@ -105,6 +129,7 @@ public final class ScrollEventStream {
 
     public func reset() {
         vertical.reset(); horizontal.reset(); prepared = false
+        verticalReversal = nil; horizontalReversal = nil; reversalLatency = nil
     }
 
     private func makeFrame(x: Int32, y: Int32) -> CGEvent? {

@@ -33,3 +33,13 @@ Implemented in this branch. Measured on Linux x86_64 with Swift 6.2, compiling t
 | 4.5 / 0.8 / 60 | 50, 116.7, 183.3, 300, 483.3 | 16.7, 33.3, 50, 66.7, 100 |
 
 All 17 [ScrollCore tests](../../Tests/ScrollCoreTests/ScrollSmootherTests.swift) passed in an isolated release package. After a 50 ms stall and eight 120 Hz ticks, remaining distance matched regular integration within 0.000001 point. Sleeping and running brakes emitted identical refill sequences for ±3.6 and ±90.4 points after one and 120 idle ticks. The [production replay](../../Tests/SmoothWheelAppCoreTests/ScrollLandingReplayTests.swift), macOS integration, coverage and hardware measurements remain pending. No release requested.
+
+## Follow-up approved in review
+
+The user requested implementation (“Доработай”) of the second review on PR #2. At 6fc195d, 100 inputs at 10 Hz produced 400/500/500 points for speeds 1.2/1.5/1.7. Preserve signed rounding credit within the 180 ms burst and clear it on reversal or cancellation. Target 360/450/510 points at 60 and 120 Hz. Limit reversed-axis integration to time since input (a reversal 1 ms before a delayed tick must match a fresh 1 ms step). Pause and reuse one display link on the same screen, clear timing on resume, invalidate on interruption. For 30 points at maximum smoothing reduce the 66.7 ms gap to ≤50 ms at 120 Hz. Add opt-in p99, jitter, estimated missed refreshes, display link starts, reversal latency and distance error. Verify with focused core tests and macOS replay, clock and diagnostics tests.
+
+### Follow-up measurements
+
+All 20 ScrollCore tests passed in the isolated Swift 6.2 Linux release package. With 100 signed one-point inputs every 100 ms, smoothing 0.8, speeds 1.2/1.5/1.7, the absolute totals were exactly 360/450/510 at both 60 and 120 Hz. The 30-point maximum-smoothing trial at 120 Hz had a maximum gap of four ticks (33.3 ms). The smoothing weight now grows from zero at 6 points to the full preset at 51 points, retaining slider sensitivity in between.
+
+A Linux smoke check ran the production ScrollEventStream with a temporary in-memory substitute for CoreGraphics event fields. The same six positive totals matched. For a 90-point reversal 1 ms before a tick delayed by 50 ms, the first tick was silent and the next emitted −3 points at 9 ms after reversal. This checks event math only. [Native clock](../../Tests/ScrollTimingTests/ScrollFrameClockTests.swift), [replay](../../Tests/SmoothWheelAppCoreTests/ScrollLandingReplayTests.swift), [diagnostics](../../Tests/SmoothWheelAppCoreTests/DiagnosticsTests.swift), macOS coverage, release benchmarks, and physical validation remain pending. No measured CPU or energy claim.

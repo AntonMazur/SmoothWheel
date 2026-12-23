@@ -78,3 +78,7 @@ For an engine change: keep one mouse utility active, fix speed/smoothing/zoom, t
 ### First scroll output
 
 Opt-in diagnostics report `firstOutput` (count, p95Ms, maximumMs) from the routing timestamp of a new glide to the tick producing its first nonzero packet. Compare it with `firstTick` because integer rounding can leave initial ticks silent. This excludes delivery and rendering in the receiving app. A reversal within a running glide does not start another sample. Use the production landing replay for reversal timing.
+
+The distributions also include nearest-rank `p99Ms`. `reversalLatency` measures time from an active axis reversal to its first moving packet (the longer wait if both axes reverse and resume together). `maximumDistanceErrorPoints` records the largest absolute remaining rounding credit across axes when a glide stops, excluding cancelled motion and distance beyond the backlog cap. Use the burst replays to check accumulated distance.
+
+`displayLinkStarts` counts new display links, excluding resumes and the macOS 13 timer. `frameJitter` measures absolute deviation of active tick intervals from the nominal display period. `estimatedMissedFrames` counts extra nominal periods rounded to the nearest refresh over the same first 20,000 active intervals. Adaptive refresh can contribute to both values. Neither measures frames rendered by other applications.

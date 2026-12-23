@@ -234,3 +234,25 @@ func fasterBaselineScalesEverySpeedProportionally(speed: Double) throws {
         stream.advanceIdle(seconds: expected == 4 ? 0.001 : 1)
     }
 }
+
+@Test func reversalLimitsOnlyTheChangedAxis() throws {
+    let stream = ScrollEventStream()
+    let control = ScrollEventStream()
+    let diagonal = try wheel(y: 3, x: 3)
+    #expect(stream.accept(diagonal))
+    #expect(control.accept(diagonal))
+    _ = stream.nextFrame(seconds: 0.008)
+    _ = control.nextFrame(seconds: 0.008)
+    let reverse = try wheel(y: -3)
+    #expect(stream.acceptEligibleWheel(reverse, modifiers: [], at: 0.057))
+    let packet = try #require(stream.nextFrame(seconds: 0.05, at: 0.058))
+    let reference = try #require(control.nextFrame(seconds: 0.05))
+    #expect(packet.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == 0)
+    #expect(packet.getIntegerValueField(.scrollWheelEventPointDeltaAxis2) ==
+            reference.getIntegerValueField(.scrollWheelEventPointDeltaAxis2))
+    #expect(stream.reversalLatency == nil)
+    let next = try #require(stream.nextFrame(seconds: 0.008, at: 0.066))
+    #expect(next.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) < 0)
+    let latency = try #require(stream.reversalLatency)
+    #expect(abs(latency - 0.009) < 0.000001)
+}

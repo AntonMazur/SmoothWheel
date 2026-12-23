@@ -1,4 +1,5 @@
 import Foundation
+import ScrollCore
 
 public struct ScrollTarget: Equatable, Sendable {
     public let owner: String
@@ -14,7 +15,7 @@ public struct ScrollRoutingState {
         public let mode: Mode
         public let resetMotion: Bool
     }
-    public static let burstGap = 0.18
+    public static let burstGap = ScrollSmoother.burstGap
     private var lastInput: Double?
     private var owner: String?
     private var recipientPID: Int64?

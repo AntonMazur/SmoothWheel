@@ -263,3 +263,56 @@ func idleRefillMatchesContinuousIntegration(distance: Double) {
         }
     }
 }
+
+@Test(arguments: [60, 120])
+func slowBurstKeepsFractionalCredit(hz: Int) {
+    for speed in [1.2, 1.5, 1.7] {
+        for sign in [-1.0, 1.0] {
+            var smoother = ScrollSmoother()
+            var total = 0
+            for _ in 0..<100 {
+                smoother.add(sign * speed * 3)
+                var ticks = 0
+                while smoother.needsFrame && ticks < hz / 10 {
+                    total += Int(smoother.step(seconds: 1 / Double(hz), smoothing: 0.8))
+                    ticks += 1
+                }
+                smoother.advanceIdle(seconds: Double(hz / 10 - ticks) / Double(hz), smoothing: 0.8)
+            }
+            for _ in 0..<hz { total += Int(smoother.step(seconds: 1 / Double(hz), smoothing: 0.8)) }
+            #expect(total == Int((sign * speed * 300).rounded()))
+        }
+    }
+}
+
+@Test func creditExpiresOnPauseCancellationAndReversal() {
+    var initial = ScrollSmoother()
+    initial.add(3.6)
+    for _ in 0..<12 { _ = initial.step(seconds: 1 / 120, smoothing: 0.8) }
+    #expect(abs(initial.distanceError - 0.4) < 0.000001)
+    for action in ["pause", "cancel", "reverse", "continue"] {
+        var smoother = initial
+        if action == "pause" { smoother.advanceIdle(seconds: 0.2, smoothing: 0.8) }
+        if action == "cancel" { smoother.reset() }
+        smoother.add(action == "reverse" ? -3.6 : 3.6)
+        var total = 0
+        for _ in 0..<24 { total += Int(smoother.step(seconds: 1 / 120, smoothing: 0.8)) }
+        let expected = action == "reverse" ? -4 : (action == "continue" ? 3 : 4)
+        #expect(total == expected)
+    }
+}
+
+@Test func maximumSmoothingKeepsMediumPacketsMoving() {
+    var smoother = ScrollSmoother()
+    smoother.add(30)
+    var previous = 0, total = 0
+    for tick in 1...120 {
+        let points = smoother.step(seconds: 1 / 120, smoothing: 1)
+        if points != 0 {
+            #expect(tick - previous <= 6)
+            previous = tick
+            total += Int(points)
+        }
+    }
+    #expect(total == 30)
+}
