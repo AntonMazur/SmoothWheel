@@ -32,12 +32,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
     var presetSelection: PresetSelection { commands.presetSelection }
     var smoothingEnabled: Bool { engine.enabled }
     var excludedIDs: Set<String> { engine.excluded }
-    var presetTitle: String {
-        if let active = presetStore.activePreset {
-            return active.name + (active.configuration == configuration ? "" : " — Modified")
-        }
-        return ScrollPreset.matching(speed: engine.speed, smoothing: engine.smoothing)?.rawValue ?? "Custom"
-    }
+    var presetTitle: String { presetSelection.title }
     var item: NSStatusItem!
     var settings: SettingsWindowController!
     var toggleItem: NSMenuItem!

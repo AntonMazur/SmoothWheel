@@ -155,7 +155,7 @@ final class PresetLibraryController: NSViewController {
         heading("Built-in")
         for preset in ScrollPreset.allCases {
             row(preset.rawValue, choice: .builtIn(preset),
-                checked: selection.activeID == nil && ScrollPreset.matching(speed: selection.configuration.speed, smoothing: selection.configuration.smoothing) == preset)
+                checked: selection.builtIn == preset)
         }
         y += 16
         heading("Saved")

@@ -1,5 +1,4 @@
 import AppKit
-import ScrollCore
 import ApplicationServices
 import UniformTypeIdentifiers
 
@@ -10,27 +9,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let settingsScene = SettingsSurface()
     private let settingsBody = SettingsSurface()
     private var managerScene: SettingsSurface?
+    private let controls = SettingsPages()
     private var pages: [SettingsSurface] = []
     private var selectedPage: Int?
     private let navigation = PresetControl(labels: ["Scrolling", "App exclusions", "Playground"], raisedSelection: true)
-    private let permissionTitle = NSTextField(labelWithString: "Accessibility setup")
-    private let permissionDetail = NSTextField(wrappingLabelWithString: "Allow SmoothWheel to control scrolling.")
-    private var permissionButton: DesignButton!
-    private var activeSwitch: DesignSwitch!
-    private var reverse: DesignSwitch!
-    private let speed = NSSlider()
-    private let smooth = NSSlider()
-    private let speedValue = NSTextField(labelWithString: "")
-    private let smoothValue = NSTextField(labelWithString: "")
-    private let presetButton = PresetFocusButton("Balanced")
     private(set) var presetPresentation: NSViewController?
     private(set) var presetManager: PresetManagerController?
     private var presetOverlay: PresetOverlay?
     private var presetPanel: SettingsSurface?
-    private var exclusionList = NSStackView()
-    private var exclusionScroll = NSScrollView()
-    private var exclusionRows: [String: NSView] = [:]
-    private var exclusionPlaceholder: [NSView] = []
     private let aura = NSImageView()
 
     private let permissionGranted: () -> Bool
@@ -80,45 +66,19 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     private func finishMotion() {
         motion.finish()
-        activeSwitch?.finishTransition()
-        reverse?.finishTransition()
+        controls.activeSwitch?.finishTransition()
+        controls.reverse?.finishTransition()
     }
 
-    private func text(_ value: String, size: CGFloat = DesignTokens.Font.body, weight: NSFont.Weight = .regular, secondary: Bool = false) -> NSTextField {
-        let field = NSTextField(wrappingLabelWithString: value)
-        field.font = .systemFont(ofSize: size, weight: weight)
-        field.textColor = secondary ? DesignTokens.textMuted : DesignTokens.text
-        return field
-    }
-    private func stack(_ views: [NSView], spacing: CGFloat = DesignTokens.Space.md, horizontal: Bool = false) -> NSStackView {
-        let result = NSStackView(views: views); result.orientation = horizontal ? .horizontal : .vertical
-        result.alignment = horizontal ? .centerY : .leading; result.spacing = spacing
-        result.distribution = .fill
-        return result
-    }
-    private func pin(_ view: NSView, to parent: NSView, inset: CGFloat = 0) {
-        view.translatesAutoresizingMaskIntoConstraints = false; parent.addSubview(view)
-        NSLayoutConstraint.activate([view.leadingAnchor.constraint(equalTo: parent.leadingAnchor, constant: inset),
-            view.trailingAnchor.constraint(equalTo: parent.trailingAnchor, constant: -inset),
-            view.topAnchor.constraint(equalTo: parent.topAnchor, constant: inset), view.bottomAnchor.constraint(equalTo: parent.bottomAnchor, constant: -inset)])
-    }
-    private func fullWidth(_ child: NSView, in parent: NSView) { child.widthAnchor.constraint(equalTo: parent.widthAnchor).isActive = true }
-    private func card(_ body: NSView, inset: CGFloat = 18) -> NSView {
-        let box = DesignSurface(); pin(body, to: box, inset: inset); return box
-    }
-    private func separator() -> NSView {
-        let line = DesignSurface(); line.fill = DesignTokens.line; line.outlined = false; line.radius = 0
-        line.heightAnchor.constraint(equalToConstant: 1).isActive = true; return line
-    }
     private func build() {
         guard let windowContent = window?.contentView else { return }
         windowContent.setAccessibilityElement(true)
         windowContent.setAccessibilityRole(.group)
         windowContent.setAccessibilityLabel("SmoothWheel settings")
         let paper = DesignSurface(); paper.fill = DesignTokens.paper; paper.radius = 0; paper.outlined = false
-        pin(paper, to: windowContent)
-        pin(settingsScene, to: windowContent)
-        pin(settingsBody, to: settingsScene)
+        SettingsLayout.pin(paper, to: windowContent)
+        SettingsLayout.pin(settingsScene, to: windowContent)
+        SettingsLayout.pin(settingsBody, to: settingsScene)
         let root = settingsBody
         if let url = resourceURL("heading-aura") { aura.image = NSImage(contentsOf: url) }
         aura.setContentCompressionResistancePriority(.init(1), for: .horizontal)
@@ -132,7 +92,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         if let url = resourceURL("brand-mark") { mark.image = NSImage(contentsOf: url) }
         mark.imageScaling = .scaleProportionallyUpOrDown
         mark.widthAnchor.constraint(equalToConstant: 44).isActive = true; mark.heightAnchor.constraint(equalToConstant: 28).isActive = true
-        let brand = stack([mark, text("SmoothWheel", size: 25, weight: .bold)], spacing: 8, horizontal: true)
+        let brand = SettingsLayout.stack([mark, SettingsLayout.text("SmoothWheel", size: 25, weight: .bold)], spacing: 8, horizontal: true)
         brand.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(brand)
         NSLayoutConstraint.activate([brand.centerXAnchor.constraint(equalTo: root.centerXAnchor), brand.topAnchor.constraint(equalTo: root.topAnchor, constant: 27)])
         navigation.target = self; navigation.action = #selector(navigate)
@@ -146,106 +106,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         content.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(content)
         NSLayoutConstraint.activate([content.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18), content.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
             content.topAnchor.constraint(equalTo: root.topAnchor, constant: 148), content.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -10)])
-        pages = [scrollingPage(), exclusionsPage(), playgroundPage()]
+        pages = controls.build(configuration: coordinator.configuration, actions: coordinator, target: self,
+                               change: #selector(changeSettings), showLibrary: #selector(showPresetLibrary),
+                               addExclusion: #selector(addExclusion))
         for page in pages {
-            pin(page, to: content)
+            SettingsLayout.pin(page, to: content)
             page.isHidden = true
             page.isInteractive = false
         }
         select(0)
-    }
-    private func page(_ views: [NSView], spacing: CGFloat = DesignTokens.Space.md) -> SettingsSurface {
-        let body = stack(views, spacing: spacing)
-        for view in views { fullWidth(view, in: body) }
-        let wrapper = SettingsSurface(); body.translatesAutoresizingMaskIntoConstraints = false; wrapper.addSubview(body)
-        wrapper.setAccessibilityElement(true)
-        wrapper.setAccessibilityRole(.group)
-        NSLayoutConstraint.activate([body.leadingAnchor.constraint(equalTo: wrapper.leadingAnchor), body.trailingAnchor.constraint(equalTo: wrapper.trailingAnchor),
-            body.topAnchor.constraint(equalTo: wrapper.topAnchor)])
-        return wrapper
-    }
-    private func sliderRow(_ label: String, slider: NSSlider, value: NSTextField) -> NSView {
-        let title = text(label, size: 16, weight: .medium)
-        title.widthAnchor.constraint(equalToConstant: 122).isActive = true
-        value.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium); value.textColor = DesignTokens.text
-        value.alignment = .right; value.widthAnchor.constraint(equalToConstant: 48).isActive = true
-        slider.heightAnchor.constraint(equalToConstant: DesignTokens.Control.sliderHeight).isActive = true
-        return stack([title, slider, value], spacing: 10, horizontal: true)
-    }
-    private func permissionRow() -> NSView {
-        permissionTitle.font = .systemFont(ofSize: 14, weight: .semibold); permissionTitle.textColor = DesignTokens.text
-        permissionDetail.font = .systemFont(ofSize: 12); permissionDetail.textColor = DesignTokens.textMuted
-        let symbol = NSImageView(image: NSImage(systemSymbolName: "figure.arms.open", accessibilityDescription: nil)!)
-        symbol.symbolConfiguration = .init(pointSize: 25, weight: .regular); symbol.contentTintColor = DesignTokens.text
-        let disc = DesignSurface(); disc.fill = DesignTokens.accentWash; disc.radius = 23; disc.outlined = false
-        pin(symbol, to: disc, inset: 10)
-        disc.widthAnchor.constraint(equalToConstant: 46).isActive = true; disc.heightAnchor.constraint(equalToConstant: 46).isActive = true
-        permissionButton = DesignButton("Open Settings", target: coordinator, action: #selector(SettingsActions.openPermissions))
-        permissionButton.widthAnchor.constraint(equalToConstant: 124).isActive = true
-        let labels = stack([permissionTitle, permissionDetail], spacing: 3)
-        labels.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        return card(stack([disc, labels, NSView(), permissionButton], spacing: 12, horizontal: true), inset: 12)
-    }
-    private func scrollingPage() -> SettingsSurface {
-        activeSwitch = DesignSwitch(label: "Enable smooth scrolling", target: coordinator, action: #selector(SettingsActions.toggle))
-        reverse = DesignSwitch(label: "Reverse mouse scroll direction", target: self, action: #selector(changeSettings))
-        let enable = stack([text("Enable smoothing", size: 20, weight: .medium), NSView(), activeSwitch], horizontal: true)
-        let enableCard = card(enable)
-        enableCard.heightAnchor.constraint(equalToConstant: 66).isActive = true
-        for slider in [speed, smooth] { slider.cell = DesignSliderCell(); slider.target = self; slider.action = #selector(changeSettings); slider.isContinuous = true }
-        speed.minValue = 0.3; speed.maxValue = 3; speed.doubleValue = coordinator.configuration.speed; speed.setAccessibilityLabel("Scroll speed")
-        smooth.minValue = 0; smooth.maxValue = 1; smooth.doubleValue = coordinator.configuration.smoothing; smooth.setAccessibilityLabel("Smoothing amount")
-        presetButton.target = self; presetButton.action = #selector(showPresetLibrary)
-        presetButton.setAccessibilityLabel("Choose a scrolling preset")
-        presetButton.widthAnchor.constraint(lessThanOrEqualToConstant: 220).isActive = true
-        presetButton.setContentHuggingPriority(.required, for: .horizontal)
-        presetButton.heightAnchor.constraint(equalToConstant: 40).isActive = true
-        let presetRow = stack([text("Preset", size: 16, weight: .medium), NSView(), presetButton], horizontal: true)
-        let reverseRow = stack([text("Reverse direction", size: 16, weight: .medium), NSView(), reverse], horizontal: true)
-        let controls = stack([presetRow, sliderRow("Scroll speed", slider: speed, value: speedValue),
-            sliderRow("Smoothing", slider: smooth, value: smoothValue), separator(), reverseRow], spacing: 19)
-        for view in controls.arrangedSubviews { fullWidth(view, in: controls) }
-        let permission = permissionRow()
-        let heading = text("Find your flow.", size: DesignTokens.Font.title, weight: .bold)
-        let hint = text("Hold Option to bypass smoothing.", size: 11, secondary: true)
-        return page([heading, enableCard, card(controls), permission, hint])
-    }
-    private func exclusionsPage() -> SettingsSurface {
-        exclusionList.orientation = .vertical; exclusionList.alignment = .leading; exclusionList.spacing = 14
-        let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
-        exclusionScroll = scroll
-        scroll.drawsBackground = false; scroll.heightAnchor.constraint(equalToConstant: 280).isActive = true
-        let document = TopAlignedDocumentView(); document.translatesAutoresizingMaskIntoConstraints = false
-        scroll.documentView = document; exclusionList.translatesAutoresizingMaskIntoConstraints = false; document.addSubview(exclusionList)
-        NSLayoutConstraint.activate([document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
-            exclusionList.topAnchor.constraint(equalTo: document.topAnchor), exclusionList.bottomAnchor.constraint(equalTo: document.bottomAnchor),
-            exclusionList.leadingAnchor.constraint(equalTo: document.leadingAnchor), exclusionList.trailingAnchor.constraint(equalTo: document.trailingAnchor)])
-        let add = DesignButton("Add an application…", target: self, action: #selector(addExclusion)); add.primary = true
-        return page([text("Make exceptions.", size: 32, weight: .bold), text("Keep games, remote desktops, or any app you prefer unchanged.", secondary: true),
-            card(scroll), add])
-    }
-    private func playgroundPage() -> SettingsSurface {
-        let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
-        scroll.drawsBackground = false; scroll.heightAnchor.constraint(equalToConstant: 340).isActive = true
-        let copy = NSMutableAttributedString()
-        let prompts = ["One small turn.", "A little more momentum.", "Change direction.", "Compare the original feel."]
-        let descriptions = ["Try one notch. A small movement should stay controlled.", "Turn the wheel several times. Find a steady rhythm.", "Scroll down, then up. The old direction should stop promptly.", "Hold Option while scrolling to bypass SmoothWheel."]
-        for index in 0..<18 {
-            let title = NSMutableParagraphStyle(); title.paragraphSpacing = 12
-            let body = NSMutableParagraphStyle(); body.lineSpacing = 5; body.paragraphSpacing = 36
-            copy.append(NSAttributedString(string: String(format: "%02d", index + 1) + "   " + prompts[index % 4] + "\n", attributes: [
-                .font: NSFont.systemFont(ofSize: 21, weight: .semibold), .foregroundColor: DesignTokens.text, .paragraphStyle: title]))
-            copy.append(NSAttributedString(string: descriptions[index % 4] + "\n", attributes: [
-                .font: NSFont.systemFont(ofSize: 15), .foregroundColor: DesignTokens.textMuted, .paragraphStyle: body]))
-        }
-        let document = NSTextView(frame: NSRect(x: 0, y: 0, width: 480, height: 3000))
-        document.textStorage?.setAttributedString(copy); document.isEditable = false; document.isSelectable = true
-        document.drawsBackground = false; document.textContainerInset = NSSize(width: 12, height: 12)
-        document.isVerticallyResizable = true; document.isHorizontallyResizable = false
-        document.autoresizingMask = [.width]; document.textContainer?.widthTracksTextView = true
-        scroll.documentView = document
-        return page([text("Get into the flow.", size: 32, weight: .bold), text("Enable smoothing, then use this space to find your feel.", secondary: true),
-            card(scroll), text("Option = original scrolling. Reverse direction to cancel the old movement.", size: 12, secondary: true)])
     }
     @objc private func navigate() {
         guard !(presetPresentation?.view is DesignAlertPanel) else {
@@ -289,27 +158,28 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
     func refresh() {
         let trusted = permissionGranted()
-        let animateSwitches = motion.allowsMotion(in: activeSwitch) && !activeSwitch.isHiddenOrHasHiddenAncestor
-        activeSwitch.setConfirmedState(coordinator.smoothingEnabled ? .on : .off, animated: animateSwitches)
-        reverse.setConfirmedState(coordinator.configuration.reversed ? .on : .off, animated: animateSwitches)
-        permissionTitle.stringValue = trusted ? "Accessibility is ready" : "Accessibility setup"
-        permissionDetail.stringValue = trusted ? "SmoothWheel can control scrolling." : "Allow SmoothWheel to control scrolling."
-        speedValue.stringValue = String(format: "%.1f×", coordinator.configuration.speed)
-        smoothValue.stringValue = String(format: "%.0f%%", coordinator.configuration.smoothing * 100)
-        presetButton.title = coordinator.presetTitle
-        presetButton.invalidateIntrinsicContentSize()
-        presetButton.toolTip = coordinator.presetTitle
-        presetButton.setAccessibilityValue(coordinator.presetTitle)
+        let animateSwitches = motion.allowsMotion(in: controls.activeSwitch) && !controls.activeSwitch.isHiddenOrHasHiddenAncestor
+        controls.activeSwitch.setConfirmedState(coordinator.smoothingEnabled ? .on : .off, animated: animateSwitches)
+        controls.reverse.setConfirmedState(coordinator.configuration.reversed ? .on : .off, animated: animateSwitches)
+        controls.permissionTitle.stringValue = trusted ? "Accessibility is ready" : "Accessibility setup"
+        controls.permissionDetail.stringValue = trusted ? "SmoothWheel can control scrolling." : "Allow SmoothWheel to control scrolling."
+        controls.speedValue.stringValue = String(format: "%.1f×", coordinator.configuration.speed)
+        controls.smoothValue.stringValue = String(format: "%.0f%%", coordinator.configuration.smoothing * 100)
+        let title = coordinator.presetTitle
+        controls.presetButton.title = title
+        controls.presetButton.invalidateIntrinsicContentSize()
+        controls.presetButton.toolTip = title
+        controls.presetButton.setAccessibilityValue(title)
         let dark = window?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         aura.isHidden = dark || !allowsDecorativeBackground()
     }
     func synchronizeControls() {
-        speed.doubleValue = coordinator.configuration.speed; smooth.doubleValue = coordinator.configuration.smoothing
+        controls.speed.doubleValue = coordinator.configuration.speed; controls.smooth.doubleValue = coordinator.configuration.smoothing
         refresh()
     }
     @objc private func changeSettings() {
-        coordinator.changeSettings(ScrollConfiguration(speed: speed.doubleValue, smoothing: smooth.doubleValue,
-                                                       reversed: reverse.state == .on))
+        coordinator.changeSettings(ScrollConfiguration(speed: controls.speed.doubleValue, smoothing: controls.smooth.doubleValue,
+                                                       reversed: controls.reverse.state == .on))
     }
     @objc func showPresetLibrary() {
         let previous = managerScene
@@ -342,9 +212,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         manager.onRename = { [weak self] id in self?.showPresetName(renaming: id) }
         manager.onDelete = { [weak self] id in self?.confirmPresetDeletion(id) }
         let scene = SettingsSurface()
-        pin(scene, to: root)
+        SettingsLayout.pin(scene, to: root)
         manager.view.nextResponder = manager
-        pin(manager.view, to: scene, inset: 18)
+        SettingsLayout.pin(manager.view, to: scene, inset: 18)
         managerScene = scene
         presetManager = manager
         updateAccessibility()
@@ -406,7 +276,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
     func dismissPresetPresentation(restoring focus: NSView? = nil, animated: Bool = true) {
         guard let overlay = releasePresetPresentation() else { return }
-        presetButton.clearPointerHover()
+        controls.presetButton.clearPointerHover()
         presetManager?.setPanelPresented(false)
         updateAccessibility()
         if let focus {
@@ -414,7 +284,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         } else if let presetManager {
             presetManager.focusSelection()
         } else {
-            window?.makeFirstResponder(presetButton)
+            window?.makeFirstResponder(controls.presetButton)
         }
         motion.retire(overlay, animated: animated) { overlay.removeFromSuperview() }
     }
@@ -435,7 +305,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let scene = managerScene ?? settingsScene
         // Freshly mounted scenes may not have their initial geometry yet.
         if scene.bounds.isEmpty { scene.superview?.layoutSubtreeIfNeeded() }
-        presetButton.clearPointerHover()
+        controls.presetButton.clearPointerHover()
         let previous = presetPanel
         let previousCard = presetPresentation?.view as? PresetCard
         let previousFrame = presetPresentation?.view.frame
@@ -552,64 +422,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
     }
     func reloadExclusions(animated: Bool = true) {
-        let ids = coordinator.excludedIDs.sorted()
-        let shouldAnimate = animated && motion.allowsMotion(in: exclusionList)
-        let removed = Set(exclusionRows.keys).subtracting(ids)
-        let added = ids.filter { exclusionRows[$0] == nil }
-        guard !removed.isEmpty || !added.isEmpty || (ids.isEmpty && exclusionPlaceholder.isEmpty) else { return }
-        let survivors = ids.compactMap { exclusionRows[$0] }
-        let hasVisibleList = exclusionList.window?.isVisible == true && !exclusionList.isHiddenOrHasHiddenAncestor
-        let anchor = hasVisibleList ? SettingsListAnchor(in: exclusionScroll, rows: survivors) : nil
-        let oldViewport = exclusionList.convert(exclusionScroll.contentView.bounds, from: exclusionScroll.contentView)
-        let oldPositions = survivors.map { $0.frame.minY }
-        let departingID = shouldAnimate ? removed.sorted().first { id in
-            exclusionRows[id].map { oldViewport.intersects($0.frame) } ?? false
-        } : nil
-        for id in removed {
-            if let row = exclusionRows.removeValue(forKey: id) {
-                exclusionList.removeArrangedSubview(row)
-                if id == departingID { motion.retireRow(row, in: exclusionScroll) }
-                else { row.removeFromSuperview() }
-            }
-        }
-        if !ids.isEmpty {
-            for view in exclusionPlaceholder {
-                exclusionList.removeArrangedSubview(view)
-                view.removeFromSuperview()
-            }
-            exclusionPlaceholder.removeAll()
-        } else if exclusionPlaceholder.isEmpty {
-            exclusionPlaceholder = [text("No exceptions yet.", weight: .semibold),
-                text("Smoothing is available in every app unless you add it here.", size: 13, secondary: true)]
-            for view in exclusionPlaceholder { exclusionList.addArrangedSubview(view) }
-        }
-        for (index, id) in ids.enumerated() where exclusionRows[id] == nil {
-            let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.deletingPathExtension().lastPathComponent ?? id
-            let remove = DesignButton("Remove", target: self, action: #selector(removeExclusion(_:)))
-            remove.identifier = NSUserInterfaceItemIdentifier(id); remove.setAccessibilityLabel("Remove \(name) from exclusions")
-            let labels = stack([text(name, weight: .semibold), text(id, size: 11, secondary: true)], spacing: 4)
-            let line = stack([labels, NSView(), remove], spacing: 10, horizontal: true)
-            exclusionList.insertArrangedSubview(line, at: index)
-            exclusionRows[id] = line
-            fullWidth(line, in: exclusionList)
-        }
-        guard hasVisibleList, let root = window?.contentView else { return }
-        root.layoutSubtreeIfNeeded()
-        anchor?.restore(in: exclusionScroll)
-        guard shouldAnimate else { return }
-        let viewport = exclusionList.convert(exclusionScroll.contentView.bounds, from: exclusionScroll.contentView)
-        for (row, oldY) in zip(survivors, oldPositions) where viewport.intersects(row.frame) {
-            motion.settle(row, verticalOffset: oldY - oldViewport.minY - (row.frame.minY - viewport.minY))
-        }
-        for id in added {
-            if let row = exclusionRows[id], viewport.intersects(row.frame) {
-                motion.fadeIn(row)
-            }
-        }
+        controls.exclusions.reload(ids: coordinator.excludedIDs.sorted(), animated: animated,
+                                   motion: motion, target: self, action: #selector(removeExclusion(_:)))
     }
+
     @objc private func removeExclusion(_ sender: NSButton) {
-        guard sender.acceptsSettingsInput, let id = sender.identifier?.rawValue,
-              let row = exclusionRows[id], sender.isDescendant(of: row) else { return }
+        guard let id = controls.exclusions.identifier(for: sender) else { return }
         coordinator.removeExclusion(id); reloadExclusions()
     }
 }
