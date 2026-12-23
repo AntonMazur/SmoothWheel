@@ -7,6 +7,8 @@ public struct ScrollSmoother {
     // Input budget less integer points already emitted. Keeping this independent
     // of integration preserves fractional endpoints, including exact half ties.
     private var owed = 0.0
+    private var deferredTime = 0.0
+    private var impulseSize = 0.0
     private var coastTime = 0.0
     private var awaitingFirstPoint = true
     private var segment: Segment?
@@ -34,23 +36,53 @@ public struct ScrollSmoother {
         remaining = capped
         coastTime = 0
         segment = nil
-        if starting { velocity = remaining * 4 }
+        impulseSize = abs(remaining)
+        if starting {
+            // Match the 3-point ramp's 50 pt/s onset until the regular
+            // initial velocity catches up. Refills keep their current speed.
+            let speed = max(50, impulseSize * 4)
+            velocity = remaining.sign == .minus ? -speed : speed
+        }
     }
 
     public mutating func step(seconds: Double, smoothing: Double) -> Int32 {
         guard remaining != 0, seconds > 0, seconds.isFinite else { return 0 }
-        let dt = min(seconds, 1 / 30)
+        // Keep the single-frame cap. Recover at most one extra quarter
+        // interval per tick and never carry more than one capped step.
+        let limit = 1.0 / 30
+        let dt = min(limit, seconds + min(deferredTime, seconds / 4))
+        deferredTime = min(limit, max(0, deferredTime + (seconds - dt)))
+        return integrate(dt, smoothing: smoothing)
+    }
+
+    // After rounding the last point, monotone motion cannot emit another
+    // packet. Keep the fractional budget available for a prompt refill.
+    package var needsFrame: Bool {
+        remaining != 0 && (awaitingFirstPoint || abs(owed) >= 0.5)
+    }
+
+    package mutating func advanceIdle(seconds: Double, smoothing: Double) {
+        guard remaining != 0, !needsFrame, seconds > 0 else { return }
+        deferredTime = 0
+        _ = integrate(seconds, smoothing: smoothing)
+    }
+
+    private mutating func integrate(_ dt: Double, smoothing: Double) -> Int32 {
         let direction = remaining.sign
         // The original onset for a short wheel impulse crossed its first pixel
         // on a 60 ms linear ramp. Preserve that response before the first point.
         // An established glide always uses elapsed-time braking to land.
-        if segment == nil && awaitingFirstPoint && abs(remaining) <= 3 {
+        if segment == nil && awaitingFirstPoint && impulseSize <= 3 {
             segment = Segment(curve: .shortInput, distance: remaining,
                               speed: remaining / 0.06, duration: 0.06)
         }
         var segmentStep = dt
         if segment == nil {
-            let tau = 0.035 + min(1, max(0, smoothing)) * 0.18
+            // Scale by the size at input, never by the decaying remainder.
+            // Tiny movements use the fastest coast. Restore the full preset
+            // progressively up to one standard 30-point notch.
+            let weight = min(1, max(0, (impulseSize - 6) / 24))
+            let tau = 0.035 + min(1, max(0, smoothing)) * 0.18 * weight
             let untilJoin = max(0, 1.75 * tau - coastTime)
             let coastStep = min(dt, untilJoin)
             advanceCoast(seconds: coastStep, omega: 2 / tau)

@@ -145,3 +145,18 @@ private struct LandingTrial: Codable {
     encoder.outputFormatting = [.sortedKeys]
     try encoder.encode(trials).write(to: directory.appendingPathComponent("scroll-landing.json"))
 }
+
+@Test @MainActor func relaxedSmallNotchPacing() throws {
+    for hz in [60, 120] {
+        for direction: Int32 in [-1, 1] {
+            let trial = try replay("relaxed small notch", inputs: [WheelInput(timeMs: 1, y: direction)],
+                                   hz: hz, speed: 1.2, smoothing: 0.8)
+            #expect(trial.totalY == 4 * Int(direction))
+            let last = try #require(trial.frames.last)
+            #expect(last.timeMs - 1 <= 120)
+            for (a, b) in zip(trial.frames, trial.frames.dropFirst()) {
+                #expect(b.timeMs - a.timeMs <= 50.001)
+            }
+        }
+    }
+}

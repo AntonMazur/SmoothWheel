@@ -213,3 +213,24 @@ func fasterBaselineScalesEverySpeedProportionally(speed: Double) throws {
     #expect(abs(Double(vertical) - 300 * speed) <= 1)
     #expect(abs(Double(horizontal) + 150 * speed) <= 1)
 }
+
+@Test func fractionalBrakeStopsOnLastPostedPoint() throws {
+    let stream = ScrollEventStream()
+    stream.speed = 1.2
+    stream.smoothing = 0.8
+    let input = try wheel(y: 1)
+    input.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: 1)
+    for expected in [4, 3, 4] {
+        #expect(stream.accept(input))
+        var total = 0
+        for _ in 0..<120 where stream.hasPendingFrames {
+            if let frame = stream.nextFrame(seconds: 1 / 120) {
+                total += Int(frame.getIntegerValueField(.scrollWheelEventPointDeltaAxis1))
+            }
+            if total == expected { break }
+        }
+        #expect(total == expected)
+        #expect(!stream.hasPendingFrames)
+        stream.advanceIdle(seconds: expected == 4 ? 0.001 : 1)
+    }
+}

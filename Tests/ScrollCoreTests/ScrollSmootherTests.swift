@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import ScrollCore
 
@@ -195,6 +196,70 @@ func fractionalMotionSurvivesBrakeRefillAndReversal(smoothing: Double) {
             for _ in 0..<180 { advance(1 / 144) }
             #expect(total == Int(((distance + 0.25) * direction).rounded()))
             #expect(smoother.remaining == 0)
+        }
+    }
+}
+
+@Test(arguments: [60.0, 120.0])
+func smallImpulsePacing(hz: Double) {
+    for distance in [3.0, 3.01, 3.3, 3.6, 4.5, 6.0] {
+        var smoother = ScrollSmoother()
+        smoother.add(distance)
+        var frames: [Int] = []
+        var total = 0
+        for tick in 1...Int(hz) {
+            let points = smoother.step(seconds: 1 / hz, smoothing: 0.8)
+            if points != 0 { frames.append(tick) }
+            total += Int(points)
+        }
+        #expect(total == Int(distance.rounded()))
+        #expect((frames.first ?? 999) <= Int(ceil(0.020 * hz)) + 1)
+        #expect((frames.last ?? 999) <= Int(0.120 * hz))
+        for (a, b) in zip(frames, frames.dropFirst()) {
+            #expect(Double(b - a) / hz <= 0.050)
+        }
+    }
+}
+
+@Test func delayedFrameRecoversTimeGradually() {
+    var delayed = ScrollSmoother()
+    delayed.add(500)
+    var reference = delayed
+    _ = delayed.step(seconds: 0.050, smoothing: 0.45)
+    for _ in 0..<6 { _ = reference.step(seconds: 1 / 120, smoothing: 0.45) }
+    #expect(delayed.remaining > reference.remaining)
+    for _ in 0..<8 {
+        _ = delayed.step(seconds: 1 / 120, smoothing: 0.45)
+        _ = reference.step(seconds: 1 / 120, smoothing: 0.45)
+        #expect(delayed.remaining >= reference.remaining - 0.000001)
+    }
+    #expect(abs(delayed.remaining - reference.remaining) < 0.000001)
+}
+
+@Test(arguments: [-3.6, 3.6, -90.4, 90.4])
+func idleRefillMatchesContinuousIntegration(distance: Double) {
+    var idle = ScrollSmoother()
+    idle.add(distance)
+    var last: Int32 = 0
+    for _ in 0..<120 where idle.needsFrame {
+        last = idle.step(seconds: 1 / 120, smoothing: 0.8)
+    }
+    #expect(last != 0)
+    #expect(!idle.needsFrame)
+    #expect(idle.remaining != 0)
+    for ticks in [1, 120] {
+        var sleeping = idle
+        var running = idle
+        sleeping.advanceIdle(seconds: Double(ticks) / 120, smoothing: 0.8)
+        for _ in 0..<ticks {
+            #expect(running.step(seconds: 1 / 120, smoothing: 0.8) == 0)
+        }
+        #expect(abs(sleeping.remaining - running.remaining) < 0.000001)
+        sleeping.add(distance)
+        running.add(distance)
+        for _ in 0..<120 {
+            let expected = running.step(seconds: 1 / 120, smoothing: 0.8)
+            #expect(sleeping.step(seconds: 1 / 120, smoothing: 0.8) == expected)
         }
     }
 }

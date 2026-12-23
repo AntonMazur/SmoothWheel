@@ -31,7 +31,13 @@ public final class ScrollEventStream {
         }
     }
 
-    public var hasPendingFrames: Bool { vertical.remaining != 0 || horizontal.remaining != 0 }
+    public var hasPendingFrames: Bool { vertical.needsFrame || horizontal.needsFrame }
+
+    package func advanceIdle(seconds: Double) {
+        vertical.advanceIdle(seconds: seconds, smoothing: smoothing)
+        horizontal.advanceIdle(seconds: seconds, smoothing: smoothing)
+    }
+
     public var modifiers: CGEventFlags { flags }
 
     public static func meaningfulModifiers(_ flags: CGEventFlags) -> CGEventFlags {

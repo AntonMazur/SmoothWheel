@@ -74,3 +74,7 @@ The same release-mode script also measures 1,000 preset applications after 100 w
 These checks cannot prove the content rendering quality of Gmail, Telegram or a macOS popover. Real AX ownership discovery, Accessibility approval, event-tap installation, global posting, OS display scheduling, and another application's rendering still require a physical-wheel check. Automated resolver tests inject ownership because they must not depend on private windows, permissions, or the installed apps on a CI runner.
 
 For an engine change: keep one mouse utility active, fix speed/smoothing/zoom, test native scrolling inside an excluded app, the system Applications overlay above it, and an overlapping windowed app. Collect opt-in diagnostics and note the exact app/OS/mouse plus any visual symptom. Report input callback latency, background probe duration and frame gaps separately. A long background probe is not a blocked input callback; emission pacing is not external-app FPS. Do not turn a successful replay or high coverage percentage into a claim that the physical issue is fixed.
+
+### First scroll output
+
+Opt-in diagnostics report `firstOutput` (count, p95Ms, maximumMs) from the routing timestamp of a new glide to the tick producing its first nonzero packet. Compare it with `firstTick` because integer rounding can leave initial ticks silent. This excludes delivery and rendering in the receiving app. A reversal within a running glide does not start another sample. Use the production landing replay for reversal timing.

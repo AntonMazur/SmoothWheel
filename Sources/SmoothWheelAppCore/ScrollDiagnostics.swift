@@ -44,7 +44,11 @@ final class ScrollDiagnostics {
     private var packetIntervals: [Double] = []
     private var interruptedGlides = 0
 
-    func glideStarted() {
+    private var glideStart: Double?
+    private var firstOutputIntervals: [Double] = []
+
+    func glideStarted(at time: Double) {
+        glideStart = time
         awaitingFirstTick = true
         lastPacketTime = nil
     }
@@ -76,6 +80,10 @@ final class ScrollDiagnostics {
         if event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0 { continuous += 1 }
     }
     func output(_ event: CGEvent, at time: Double) {
+        if let glideStart, firstOutputIntervals.count < 20000 {
+            firstOutputIntervals.append((time - glideStart) * 1000)
+            self.glideStart = nil
+        }
         if let lastPacketTime, packetIntervals.count < 20000 { packetIntervals.append((time - lastPacketTime) * 1000) }
         lastPacketTime = time
         frames += 1
@@ -100,7 +108,8 @@ final class ScrollDiagnostics {
                 frames: self.frames, maximumPointerMismatch: self.maximumPointerMismatch,
                 outputPixels: self.outputPixels, outputLocationsChanged: self.outputLocationsChanged,
                 clockMode: self.currentClockMode, intervals: self.frameIntervals,
-                firstTicks: self.firstTickIntervals, activeTicks: self.activeIntervals,
+                firstTicks: self.firstTickIntervals, firstOutputs: self.firstOutputIntervals,
+                activeTicks: self.activeIntervals,
                 packets: self.packetIntervals, interrupted: self.interruptedGlides,
                 largestFramePixels: self.largestFramePixels, routing: self.routing,
                 inputIntervals: self.inputIntervals, annotatedDestinations: self.annotatedDestinations,
@@ -121,6 +130,7 @@ final class ScrollDiagnostics {
         let clockMode: String
         let intervals: [Double]
         let firstTicks: [Double]
+        let firstOutputs: [Double]
         let activeTicks: [Double]
         let packets: [Double]
         let interrupted: Int
@@ -147,6 +157,7 @@ final class ScrollDiagnostics {
             let report: [String: Any] = ["acceptedDiscreteEvents": accepted, "bypassedContinuousEvents": continuous,
                 "postedFrames": frames, "absoluteVerticalPixels": outputPixels,
                 "maximumPointerMismatchPixels": maximumPointerMismatch, "outputLocationsChanged": outputLocationsChanged,
+                "firstOutput": distribution(firstOutputs),
                 "firstTick": distribution(firstTicks), "activeTicks": distribution(activeTicks),
                 "postedPacketIntervals": distribution(packets), "interruptedGlides": interrupted,
                 "clockMode": clockMode, "frameIntervalsRecorded": sorted.count,

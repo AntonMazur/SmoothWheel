@@ -141,7 +141,12 @@ final class ScrollEngine: NSObject {
         }
         if decision.resetMotion { cancelMotion() }
         let modifiers = ScrollEventStream.meaningfulModifiers(event.flags)
-        if stream.hasPendingFrames && modifiers != stream.modifiers { resetInput() }
+        if modifiers != stream.modifiers {
+            if stream.hasPendingFrames { resetInput() }
+            else { stream.reset() }
+        } else if !frameClock.isRunning {
+            stream.advanceIdle(seconds: now - lastFrame)
+        }
         guard stream.acceptEligibleWheel(event, modifiers: modifiers) else {
             cancelMotion(); routing.useNativeForBurst()
             return Unmanaged.passUnretained(event)
@@ -150,7 +155,7 @@ final class ScrollEngine: NSObject {
         diagnostics?.acceptedWheel()
         if !frameClock.isRunning {
             lastFrame = uptime()
-            diagnostics?.glideStarted()
+            diagnostics?.glideStarted(at: now)
         }
         if !frameClock.isTracking(event.location) {
             lastTargetTimestamp = nil
@@ -196,8 +201,8 @@ final class ScrollEngine: NSObject {
         if frameClock.isRunning {
             if stream.hasPendingFrames { diagnostics?.glideInterrupted() }
             frameClock.stop()
-            stream.reset()
         }
+        stream.reset()
         motionRecipient = nil
         diagnostics?.flush()
     }
