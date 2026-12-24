@@ -98,7 +98,7 @@ def number(x):
     return x
 
 
-def collect(result, hashes):
+def collect(result, hashes, snapshots=None):
     def read(name):
         if name not in hashes:
             raise ValueError('Missing evidence')
@@ -110,7 +110,7 @@ def collect(result, hashes):
     for key in ci.STAGES:
         value = stages['stages'].get(key)
         result['stages'][key] = value if value in ('passed', 'failed') else 'pending'
-    expected = {p.stem for p in SNAPSHOTS.glob('*.png')}
+    expected = {p.stem for p in (snapshots or SNAPSHOTS).glob('*.png')}
     comparisons = {Path(n).name.removesuffix('.comparison.json'): read(n)
                    for n in hashes if n.endswith('.comparison.json')}
     missing = sorted(expected - comparisons.keys())

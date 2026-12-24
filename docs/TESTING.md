@@ -119,3 +119,35 @@ python3 scripts/dev.py report
 The task plan stays local. Only the untracked plan identified in the worktree metadata and ordinary ignored outputs may remain outside the commit. Approval is a separate human decision. The command never stages, pushes, installs, creates a PR or cleans up a worktree. A failed setup leaves any partial checkout intact. Inspect `git worktree list` and the named branch before recovery.
 
 Verification runs the full local CI suite even for documentation. It replaces generated CI evidence and the build ZIP. The reports in `artifacts/review/report.md` and `report.json` contain aggregate results. Copy the relevant figures into the PR template after review. The local manifest in the worktree Git directory binds evidence digests to the commit and run ID. Rebuilding the report does not run CI. Treat a nonzero exit, missing inputs, changed evidence or a different HEAD as requiring investigation and fresh verification. Only one dev.py verification or report operation may run per worktree. Do not run standalone build scripts in parallel in that checkout.
+
+## Cloud commands
+
+Select the SmoothWheel environment. In the project root, use Git, Python 3.9+ and authenticated GitHub CLI with repository, Actions and artifact access. Use the environment's existing authentication. Never store tokens in this repository. When starting on main, first fetch and switch to the reviewed develop checkout in a clean task. Stop on missing access or divergent work.
+
+```sh
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop
+git switch --detach origin/develop
+python3 scripts/cloud.py preflight
+python3 scripts/cloud.py start fix/example
+```
+
+Start runs in this checkout and creates a private plan inside Git metadata. Follow [the review procedure](IMPLEMENTATION.md#codex-cloud). For an existing task switch to its own remote branch and resume the same PR. Do not rerun start on a branch with commits. Use feature/, fix/, performance/ or ci/. Keep the local worktree helper separate.
+
+After approval, implementation and commit, run the portable tests, request both reviews and prepare a public summary from the PR template in ignored artifacts. The draft command repeats portable tests, checks generated tokens and links, and pushes only the task branch. It reuses an open PR. Check for a matching PR before retrying an interrupted submission.
+
+```sh
+python3 scripts/tests/test_automation.py
+python3 scripts/cloud.py draft --title "Describe the reviewed change" --body-file artifacts/body.md
+gh pr checks "$PR" --watch
+python3 scripts/cloud.py check "$PR"
+```
+
+Use the returned PR number for PR. Inspect the workflow with gh run view on failure. For an infrastructure failure use gh run rerun once on the same run ID. Check downloads fresh evidence and the build into temporary storage, verifies the PR test merge and its exact run attempt, then reports aggregate metrics. Hosted macOS remains mandatory, including snapshots and release-mode budgets. A local Linux run covers portable tooling only.
+
+Create a private artifacts/reviews.json object keyed by QA and Reviewer. Each value contains agent (distinct identifier), head and base (full reviewed SHAs), verdict and evidence (a concise finding). These are agent-reported records, not server authentication. Run the following only after updating the PR description and confirming the current checks. Readiness does not authorize merging.
+
+```sh
+python3 scripts/cloud.py ready "$PR" --reviews artifacts/reviews.json
+```
+
+If a task is interrupted, recheck the PR number, branch and base. Reacquire any missing reviews. Never rely on a cached report from an earlier attempt.
