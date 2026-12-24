@@ -13,6 +13,7 @@ import sys
 import xml.etree.ElementTree as ET
 from uuid import uuid4
 
+from coverage_paths import APP_FILES, file_coverage
 import ci
 import plan
 
@@ -20,7 +21,7 @@ REVIEW = Path('artifacts/review')
 SNAPSHOTS = Path('Tests/SmoothWheelAppCoreTests/Snapshots')
 TIMINGS = ('nativeCallback', 'smoothCallback', 'backgroundRendererCallback', 'frameEmission')
 COVERAGE = ('ScrollCore', 'ScrollEvents', 'ScrollTiming', 'SmoothWheelAppCore')
-FILES = ('ScrollEngine.swift', 'SavedScrollPreset.swift', 'SavedPresetStore.swift')
+FILES = tuple(APP_FILES)
 
 
 def git(*args, cwd=None):
@@ -134,7 +135,7 @@ def collect(result, hashes, snapshots=None):
         summary = read('artifacts/coverage/summary.json')
         for name in COVERAGE + FILES:
             item = (summary['modules'][name] if name in COVERAGE else
-                    summary['files']['Sources/SmoothWheelAppCore/' + name])
+                    file_coverage(summary['files'], name))
             result['coverage'][name] = {key: number(item[key]) for key in ('covered', 'count', 'percent')}
     for file, keys in [('callbacks', TIMINGS), ('saved-presets', ('presetApplication',))]:
         path = f'artifacts/performance/{file}.json'

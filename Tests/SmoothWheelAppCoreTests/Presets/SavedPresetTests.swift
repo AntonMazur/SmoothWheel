@@ -3,20 +3,6 @@ import ScrollCore
 import Testing
 @testable import SmoothWheelAppCore
 
-@MainActor func presetEvidence(_ criterion: String, _ result: [String: Any]) throws {
-    try FileManager.default.createDirectory(at: artifactsRoot, withIntermediateDirectories: true)
-    let url = artifactsRoot.appendingPathComponent("saved-presets-results.json")
-    var report: [String: Any] = [:]
-    if let data = try? Data(contentsOf: url), let previous = try JSONSerialization.jsonObject(with: data) as? [String: Any] { report = previous }
-    report[criterion] = result
-    try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]).write(to: url)
-}
-
-@MainActor func presetDefaults() throws -> (String, UserDefaults) {
-    let suite = "local.smoothwheel.presets.tests.\(UUID().uuidString)"
-    return (suite, try #require(UserDefaults(suiteName: suite)))
-}
-
 @Suite(.serialized) struct SavedPresetTests {
     @Test @MainActor func fiftyPresetsSurviveFiveReloadsExactly() throws {
         let (suite, defaults) = try presetDefaults(); defer { defaults.removePersistentDomain(forName: suite) }
@@ -131,6 +117,7 @@ import Testing
         #expect(coordinator.presetTitle == "Evening — Modified")
         engine.speed = 0.8; engine.smoothing = 0.2; engine.reversed = true
         let wheel = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: -3, wheel2: 0, wheel3: 0))
+        wheel.flags = []
         wheel.location = CGPoint(x: 200, y: 200)
         #expect(engine.handle(type: .scrollWheel, event: wheel) == nil); #expect(engine.isAnimating)
         try coordinator.applySavedPreset(preset.id)

@@ -25,7 +25,7 @@ These rules apply throughout this repository. Follow the user's authorized scope
 
 ## UI, settings, and privacy
 - Design from the existing [Soft Form system](design/README.md): reuse its tokens, typography, spacing, surfaces, and controls in mockups and production. Identify reused components in the proposal. Review a proposed system extension before introducing new styles; preserve native controls and accessibility preferences.
-- Edit `design/tokens/soft-form.json` and run `python3 scripts/generate-design-tokens.py` for token changes; do not hand-edit generated `Sources/SmoothWheelAppCore/DesignTokens.swift`.
+- Edit `design/tokens/soft-form.json` and run `python3 scripts/generate-design-tokens.py` for token changes; do not hand-edit generated `Sources/SmoothWheelAppCore/Design/DesignTokens.swift`.
 - Define defaults, validation, compatibility with saved settings, and rollback behavior when introducing state. Preserve user preferences during development checks.
 - Keep the app local and free of unrequested telemetry. Diagnostics are opt-in; publish only reviewed aggregate data, never private content, process/app histories, credentials, or raw recordings.
 

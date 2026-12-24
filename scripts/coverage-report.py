@@ -4,6 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
+from coverage_paths import file_coverage
+
 ROOT = Path(__file__).resolve().parents[1]
 # Floors are reviewed with the report, not silently lowered when a test fails.
 FLOORS = {"ScrollCore": 90, "ScrollEvents": 85, "ScrollTiming": 75, "ScrollEngine.swift": 60,
@@ -51,7 +53,7 @@ def report(source, output):
     (destination / "summary.md").write_text("\n".join(rows))
     failures = []
     for key, floor in FLOORS.items():
-        values = groups.get(key) or next((v for p, v in files.items() if Path(p).name == key), None)
+        values = file_coverage(files, key) if key.endswith(".swift") else groups.get(key)
         if values is None or values["percent"] < floor:
             failures.append(f"{key}: {values and values['percent']}% < {floor}%")
     print("\n".join(rows))
