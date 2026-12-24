@@ -89,6 +89,7 @@ private struct ReplaySnapshot: Codable {
     defer { engine.stop() }
     engine.excluded = ["excluded.chat"]; engine.enabled = true
     let wheel = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 10, wheel2: 0, wheel3: 0))
+    wheel.flags = []
     wheel.location = CGPoint(x: 200, y: 200)
     #expect(engine.handle(type: .scrollWheel, event: wheel) == nil)
     now += 1.0 / 120; engine.tick(); #expect(output > 0)
@@ -117,6 +118,7 @@ private struct ReplaySnapshot: Codable {
     let point = CGPoint(x: 200, y: 200)
     try #require(await eventually { resolver.target(at: point) != nil })
     let wheel = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: -3, wheel2: 0, wheel3: 0))
+    wheel.flags = []
     wheel.location = point
     blockNext.signal()
     #expect(engine.handle(type: .scrollWheel, event: wheel) == nil)
@@ -149,6 +151,7 @@ private struct ReplaySnapshot: Codable {
     defer { engine.stop() }
     engine.enabled = true
     let wheel = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: -3, wheel2: 0, wheel3: 0))
+    wheel.flags = []
     wheel.location = CGPoint(x: 200, y: 200)
     for kind: CGEventType in [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .flagsChanged, .tapDisabledByTimeout, .tapDisabledByUserInput] {
         now += 1

@@ -10,6 +10,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
+from coverage_paths import file_coverage
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_FIELDS = [
     'acceptedDiscreteEvents', 'bypassedContinuousEvents', 'postedFrames',
@@ -60,7 +62,7 @@ def main():
             'functionalTestsPassed': test_count('functional') + test_count('routing'), 'uiTestsPassed': test_count('ui') + test_count('snapshots'),
             'uiSnapshotStates': len(list((ROOT / 'Tests/SmoothWheelAppCoreTests/Snapshots').glob('*.png'))),
             'productionModuleLineCoverage': coverage['modules'],
-            'coordinatorLineCoverage': coverage['files']['Sources/SmoothWheelAppCore/ScrollEngine.swift'],
+            'coordinatorLineCoverage': file_coverage(coverage['files'], 'ScrollEngine.swift'),
             'scope': 'Coverage is line execution, not branch completeness; permission, tap installation and external-app rendering require live validation. Unlinked sources are counted as uncovered source lines.',
         },
         'presetApplication': {
