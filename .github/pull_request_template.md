@@ -29,7 +29,7 @@
 
 <!-- Record reviewed summaries only. Use one row per agent and checkpoint.
      For promotion, link prior task reviews. Record fresh candidate reviews separately. -->
-| Checkpoint | Agent | Revision / CI run | Verdict | Evidence, findings and resolution |
+| Checkpoint | Agent | Head and base SHA / CI run and tested merge SHA | Verdict | Evidence, findings and resolution |
 | --- | --- | --- | --- | --- |
 | Before implementation | Architecture Reviewer | | Pending | |
 | Before push | QA | | Pending | |
@@ -52,12 +52,5 @@
 - [ ] Thresholds and reviewed baselines are preserved or changes have separate approval.
 
 User acceptance is pending unless explicitly recorded. Merging does not authorize a release.
-
-## Independent reviews
-
-| Role | Head and base SHA | Verdict | Evidence and resolution |
-| --- | --- | --- | --- |
-| QA | | Pending | |
-| Reviewer | | Pending | |
 
 Keep the PR in draft until both reviews and the current macOS run pass. Link the run and report the tested merge SHA. Never include private plans or credentials.
