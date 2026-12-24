@@ -31,6 +31,19 @@ class CloudTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 checks.task(name)
 
+    def test_cloud_preflight_uses_run_scoped_access(self):
+        url = 'https://github.com/' + checks.REPO + '.git'
+        responses = {'': dict(id=checks.REPO_ID, permissions=dict(push=True)),
+                     'pulls?state=open&per_page=1': [],
+                     'actions/workflows/ci.yml/runs?per_page=1': dict(workflow_runs=[self.run]),
+                     'actions/runs/11/artifacts': dict(artifacts=[])}
+        with patch.object(cloud, 'git', side_effect=[url, url, '', self.base]) as git, \
+                patch.object(checks.dev, 'git', return_value=self.base + '\trefs/heads/develop'), \
+                patch.object(cloud, 'api', side_effect=responses.__getitem__) as api:
+            self.assertEqual(cloud.preflight(), self.base)
+            api.assert_any_call('actions/runs/11/artifacts')
+            git.assert_any_call('remote', 'get-url', '--push', '--all', 'origin')
+
     def test_run_identity_and_status(self):
         checks.validate_run(self.pr, self.run)
         for change in [dict(status='queued'), dict(conclusion='failure'), dict(conclusion='cancelled'),
@@ -42,9 +55,9 @@ class CloudTests(unittest.TestCase):
 
     def test_new_unbound_run_blocks_previous_success(self):
         newer = dict(self.run, id=12, pull_requests=[], status='queued', conclusion=None)
-        with patch.object(checks.dev, 'git', side_effect=[self.head, self.branch]), \
+        with patch.object(checks.dev, 'git', side_effect=[self.head, self.branch, self.base + '\trefs/heads/develop']), \
                 patch.object(checks, 'api', side_effect=[
-                    self.pr, dict(commit=dict(sha=self.base)), dict(workflow_runs=[newer, self.run])]):
+                    self.pr, dict(workflow_runs=[newer, self.run])]):
             with self.assertRaises(ValueError):
                 checks.current(8)
 
@@ -64,6 +77,26 @@ class CloudTests(unittest.TestCase):
                        dict(QA=qa, Reviewer=dict(reviewer, verdict='CHANGES'))]:
             with self.assertRaises(ValueError):
                 checks.reviews(record, self.head, self.base)
+
+    def test_download_receipt_matches_current_artifacts_and_merge(self):
+        files = [dict(name=name, id=i, size_in_bytes=999, expired=False, digest='sha256:' + 'e'*64)
+                 for i, name in enumerate(['SmoothWheel-test-evidence', 'SmoothWheel-local-build'], 1)]
+        step = dict(name='Verify downloads ' + 'c'*40 + ' 1 2', conclusion='success')
+        job = dict(name='macos', run_attempt=1, head_sha=self.head, conclusion='success', steps=[step])
+
+        def verify(artifacts, macos):
+            with patch.object(checks, 'api', side_effect=[dict(artifacts=artifacts), dict(jobs=[macos])]):
+                return checks.verify_download_step(self.pr, self.run)
+
+        self.assertEqual(verify(files, job)['artifacts'], [1, 2])
+        for bad in [files[:1], files + files, [files[0], dict(files[1], expired=True)],
+                    [dict(files[0], id=99), files[1]]]:
+            with self.assertRaises(ValueError):
+                verify(bad, job)
+        for change in [dict(run_attempt=2), dict(steps=[]), dict(steps=[dict(step, conclusion='skipped')]),
+                       dict(steps=[dict(step, name='Verify downloads ' + 'd'*40 + ' 1 2')])]:
+            with self.assertRaises(ValueError):
+                verify(files, {**job, **change})
 
     def test_existing_draft_reused(self):
         existing = dict(self.pr, draft=True, html_url='fixture')

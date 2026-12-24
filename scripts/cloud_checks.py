@@ -58,10 +58,16 @@ def validate_run(pr, run):
             f"CI {run['status']} / {run['conclusion']} — {run['html_url']}")
 
 
+def remote_base():
+    sha, ref = dev.git('ls-remote', '--exit-code', '--heads', 'origin', 'refs/heads/develop').split()
+    require(ref == 'refs/heads/develop' and re.fullmatch('[a-f0-9]{40}', sha), 'Invalid develop reference')
+    return sha
+
+
 def current(number):
     head = dev.git('rev-parse', 'HEAD')
     pr = api(f'pulls/{number}')
-    validate_pr(pr, number, dev.git('branch', '--show-current'), head, api('branches/develop')['commit']['sha'])
+    validate_pr(pr, number, dev.git('branch', '--show-current'), head, remote_base())
     runs = api(f'actions/workflows/ci.yml/runs?event=pull_request&head_sha={head}&per_page=100')
     # Never skip a pending run whose PR association is not available yet.
     run = max((row for row in runs['workflow_runs'] if row['head_branch'] == pr['head']['ref']),
@@ -106,8 +112,29 @@ def reviews(records, head, base):
     require(len(agents) == 2, 'Reviews must be independent')
 
 
-def verify(number, records=None):
-    pr, run = current(number)
+def verify_download_step(pr, run):
+    # Cloud can read run metadata even when downloading archives is prohibited.
+    artifacts = api(f"actions/runs/{run['id']}/artifacts")['artifacts']
+    ids = []
+    for name in ('SmoothWheel-test-evidence', 'SmoothWheel-local-build'):
+        matches = [a for a in artifacts if a['name'] == name]
+        require(len(matches) == 1, f'Missing or ambiguous {name}')
+        artifact = matches[0]
+        require(artifact['expired'] is False and artifact['size_in_bytes'] > 0
+                and re.fullmatch(r'sha256:[a-f0-9]{64}', artifact['digest'] or ''),
+                f'Expired or invalid {name}')
+        ids.append(artifact['id'])
+    require(ids[0] != ids[1], 'Duplicate artifact ID')
+    jobs = api(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")['jobs']
+    expected = f"Verify downloads {pr['merge_commit_sha']} {ids[0]} {ids[1]}"
+    require(any(job['name'] == 'macos' and job['conclusion'] == 'success'
+                and job['run_attempt'] == run['run_attempt'] and job['head_sha'] == run['head_sha']
+                and any(step['name'] == expected and step['conclusion'] == 'success'
+                        for step in job['steps']) for job in jobs), 'Missing macOS download validation')
+    return dict(sha=pr['merge_commit_sha'], artifacts=ids, verifiedBy='macos')
+
+
+def download(pr, run):
     root = Path.cwd()
     with tempfile.TemporaryDirectory() as temp:
         for name, folder in [('SmoothWheel-test-evidence', 'artifacts'), ('SmoothWheel-local-build', 'releases')]:
@@ -117,6 +144,14 @@ def verify(number, records=None):
             result = validate_evidence(pr, run)
         finally:
             os.chdir(root)
+    return result
+
+
+def verify(number, records=None, download_again=False):
+    pr, run = current(number)
+    result = verify_download_step(pr, run)
+    if download_again:
+        result.update(download(pr, run))
     if records is not None:
         reviews(records, pr['head']['sha'], pr['base']['sha'])
     latest, latest_run = current(number)

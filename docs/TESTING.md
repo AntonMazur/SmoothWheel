@@ -142,7 +142,7 @@ gh pr checks "$PR" --watch
 python3 scripts/cloud.py check "$PR"
 ```
 
-Use the returned PR number for PR. Inspect the workflow with gh run view on failure. For an infrastructure failure use gh run rerun once on the same run ID. Check downloads fresh evidence and the build into temporary storage, verifies the PR test merge and its exact run attempt, then reports aggregate metrics. Hosted macOS remains mandatory, including snapshots and release-mode budgets. A local Linux run covers portable tooling only.
+Use the returned PR number for PR. Inspect the workflow with gh run view on failure. For an infrastructure failure use gh run rerun once on the same run ID. The macOS workflow downloads both artifacts into fresh runner storage and validates their contents, including XML, image differences, coverage, timings and the app digest. The check command requires the successful verification step for the exact merge SHA, run attempt and both live artifact IDs. Read the aggregate metrics in the Actions summary. On machines with download access, add `--download-again` for a second independent check of both archives. Hosted macOS remains mandatory, including snapshots and release-mode budgets. A local Linux run covers portable tooling only.
 
 Create a private artifacts/reviews.json object keyed by QA and Reviewer. Each value contains agent (distinct identifier), head and base (full reviewed SHAs), verdict and evidence (a concise finding). These are agent-reported records, not server authentication. Run the following only after updating the PR description and confirming the current checks. Readiness does not authorize merging.
 

@@ -22,10 +22,13 @@ def preflight():
     repo = api('')
     require(repo['id'] == checks.REPO_ID and repo['permissions']['push'], 'Push access required')
     api('pulls?state=open&per_page=1')
-    api('actions/artifacts?per_page=1')
+    # Some Cloud policies permit only artifacts scoped to an individual run.
+    runs = api('actions/workflows/ci.yml/runs?per_page=1')['workflow_runs']
+    if runs:
+        api(f"actions/runs/{runs[0]['id']}/artifacts")
     git('fetch', '--no-tags', 'origin', 'refs/heads/develop:refs/remotes/origin/develop')
     base = git('rev-parse', 'origin/develop')
-    require(base == api('branches/develop')['commit']['sha'], 'Fetch develop again')
+    require(base == checks.remote_base(), 'Fetch develop again')
     print(REPO, BASE, base)
     return base
 
@@ -68,12 +71,15 @@ def draft(title, body):
                 'Unexpected PR target or auto-merge')
         if not pulls[0]['draft'] and pulls[0]['head']['sha'] != head:
             gh('pr', 'ready', pulls[0]['number'], '--undo', '--repo', REPO)
-    git('push', '--no-follow-tags', 'origin', f'{head}:refs/heads/{branch}')
+    if not pulls or pulls[0]['head']['sha'] != head:
+        git('push', '--no-follow-tags', 'origin', f'{head}:refs/heads/{branch}')
     if pulls:
         print(pulls[0]['html_url'])
     else:
-        print(gh('pr', 'create', '--repo', REPO, '--draft', '--base', BASE, '--head', branch,
-                 '--title', title, '--body-file', body))
+        created = gh('api', f'repos/{REPO}/pulls', '--method', 'POST', '-f', 'base=' + BASE,
+                     '-f', 'head=' + branch, '-F', 'draft=true', '-f', 'title=' + title,
+                     '-F', 'body=@' + str(body))
+        print(json.loads(created)['html_url'])
 
 
 def main():
@@ -87,6 +93,7 @@ def main():
     for action in ('check', 'ready'):
         cmd = commands.add_parser(action)
         cmd.add_argument('number', type=int)
+        cmd.add_argument('--download-again', action='store_true', help='Also revalidate on this computer')
         if action == 'ready':
             cmd.add_argument('--reviews', required=True, type=Path)
     args = parser.parse_args()
@@ -104,7 +111,7 @@ def main():
             if args.command == 'ready':
                 records = json.loads(args.reviews.read_text())
                 require(isinstance(records, dict), 'Expected two review records')
-            result = checks.verify(args.number, records)
+            result = checks.verify(args.number, records, args.download_again)
             print(json.dumps(result, indent=2))
             if records is not None:
                 gh('pr', 'ready', args.number, '--repo', REPO)
