@@ -119,3 +119,11 @@ python3 scripts/dev.py report
 The task plan stays local. Only the untracked plan identified in the worktree metadata and ordinary ignored outputs may remain outside the commit. Approval is a separate human decision. The command never stages, pushes, installs, creates a PR or cleans up a worktree. A failed setup leaves any partial checkout intact. Inspect `git worktree list` and the named branch before recovery.
 
 Verification runs the full local CI suite even for documentation. It replaces generated CI evidence and the build ZIP. The reports in `artifacts/review/report.md` and `report.json` contain aggregate results. Copy the relevant figures into the PR template after review. The local manifest in the worktree Git directory binds evidence digests to the commit and run ID. Rebuilding the report does not run CI. Treat a nonzero exit, missing inputs, changed evidence or a different HEAD as requiring investigation and fresh verification. Only one dev.py verification or report operation may run per worktree. Do not run standalone build scripts in parallel in that checkout.
+
+## Hosted macOS capacity
+
+Once installed on the default branch, [the retry workflow](../.github/workflows/retry-macos.yml) uses a standard Ubuntu runner to inspect completed **Build and test** failures. It runs trusted default-branch code only. It never checks out PR code or downloads artifacts. The required check still runs on `macos-26`.
+
+A failed run qualifies only when GitHub reports that the hosted runner was never acquired, the sole job has no assigned runner or steps, and the run still matches the current in-repository PR or protected branch. The controller rechecks after 2 minutes for attempt two and after 5 minutes for attempt three. Manual reruns count toward that limit. The first controller watches for up to 20 minutes for the second result. Duplicate events serialize by run ID.
+
+A queued job, user cancellation, test or build failure, changed revision, fork or missing evidence cannot trigger recovery. Keep the PR in draft until the original required check passes and fresh reviews finish. After three attempts report the run link and failure. Never lower thresholds or substitute the controller result for macOS CI.

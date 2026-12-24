@@ -20,6 +20,7 @@ sys.path.insert(0, str(SCRIPTS))
 import ci
 import dev
 import plan
+from test_retry_macos import RetryTests
 
 release = runpy.run_path(str(SCRIPTS / 'verify-release.py'))
 
@@ -317,6 +318,7 @@ class AutomationTests(unittest.TestCase):
 
 if __name__ == '__main__':
     tests = unittest.defaultTestLoader.loadTestsFromTestCase(AutomationTests)
+    tests.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(RetryTests))
     names = [case.id() for case in tests]
     result = unittest.TextTestRunner(verbosity=2).run(tests)
     suite = ET.Element('testsuite', tests=str(result.testsRun), errors=str(len(result.errors)),
