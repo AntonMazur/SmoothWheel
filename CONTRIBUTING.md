@@ -8,11 +8,11 @@ Follow the [project rules](AGENTS.md) and [implementation workflow](docs/IMPLEME
 
 ## Work on an isolated change
 
-Run `python3 scripts/dev.py start scroll-fix` with a unique task name. Change to the printed directory, complete the local plan and obtain review before implementation. The original checkout stays untouched.
+Run `git fetch origin develop`, then `python3 scripts/dev.py start scroll-fix --base origin/develop` with a unique task name. Change to the printed directory, complete the local plan and obtain review before implementation. The original checkout stays untouched.
 
 After committing the reviewed files in the new worktree, run `python3 scripts/dev.py verify`. Read `artifacts/review/report.md` and use the [PR template](.github/pull_request_template.md) to describe the actual outcome and remaining gaps. Use `python3 scripts/dev.py report` to refresh the summary from unchanged evidence. A different commit or changed evidence requires fresh verification. See [isolated task instructions](docs/TESTING.md#isolated-tasks-and-review-reports) for dependent changes and recovery.
 
-Submit changes to main through a pull request. Do not commit private plans or raw reports.
+Follow the [delivery sequence](docs/IMPLEMENTATION.md#default-sequence). Request architecture review before implementation. Run QA and Reviewer before pushing and again after CI. Target `develop` with draft task PRs. Reserve `main` for promotion from `develop`. The owner merges. Do not commit private plans or raw reports.
 
 ## Develop
 

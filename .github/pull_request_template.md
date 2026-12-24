@@ -25,6 +25,21 @@
 - Optimized callback p95, sample counts and frame intervals, reported separately
 - Physical wheel or permission checks, hardware and observed behavior
 
+## Independent agent reviews
+
+<!-- Record reviewed summaries only. Use one row per agent and checkpoint.
+     For promotion, link prior task reviews. Record fresh candidate reviews separately. -->
+| Checkpoint | Agent | Revision / CI run | Verdict | Evidence, findings and resolution |
+| --- | --- | --- | --- | --- |
+| Before implementation | Architecture Reviewer | | Pending | |
+| Before push | QA | | Pending | |
+| Before push | Reviewer | | Pending | |
+| After CI | QA | | Pending | |
+| After CI | Reviewer | | Pending | |
+
+- [ ] Task targets develop or promotion goes from develop to main.
+- [ ] Branch is current, macos passed, both agents passed on current evidence and all review threads are resolved.
+
 ## Risk and recovery
 
 - Compatibility, saved settings and privacy impact

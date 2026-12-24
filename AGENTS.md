@@ -2,8 +2,15 @@
 
 These rules apply throughout this repository. Follow the user's authorized scope; a feature request does not by itself request installation, a public release, or website changes.
 
+## Required development workflow
+
+- Follow the [delivery sequence](docs/IMPLEMENTATION.md#default-sequence) locally and in Codex Cloud. After proposal approval, have a read-only Reviewer check the architecture before implementation. Resolve blockers first. Use the small-change path only within approved scope.
+- Start tasks from verified origin/develop. Implement and test the cause in its owning layer. Before each task push, launch separate read-only QA and Reviewer agents on the same revision. Require two PASS verdicts. Review agents must not delegate further.
+- When authorized, push the task branch and open or reuse a draft PR into develop. After successful macos CI, run both agents again with current evidence. Repeat the checks for a develop → main promotion PR. Codex coordinates agent reviews. GitHub Actions runs CI.
+- Keep the PR in draft for missing, stale or failed checks or unresolved discussions. Fix findings and repeat verification and both reviews for changed inputs. Report both verdicts and gaps. Never substitute CI, self-review or a waiver for either agent.
+- Leave merges to the owner. Never enable auto-merge or use the administrative bypass. Review each release candidate with fresh QA and Reviewer agents. Wait for explicit publication approval.
+
 ## Start here
-- Follow [the implementation workflow](docs/IMPLEMENTATION.md): brief → design/proposal → user review → explicit approval → implementation → verification and demo → acceptance. Use its small-change path only within already approved scope.
 - Create or update a plan from [the feature template](docs/plans/TEMPLATE.md) for new features and nontrivial behavior/design changes. Maintain one plan per change and record the reviewed proposal and approval.
 - Inspect the working tree first. Preserve unrelated edits and keep each change focused. Use graft when available; otherwise use targeted searches and reads.
 - Define measurable acceptance criteria before implementation: metric or observable assertion, baseline, target/tolerance, method, and evidence artifact. Record actual results against those criteria; a test-pass count alone is insufficient.
