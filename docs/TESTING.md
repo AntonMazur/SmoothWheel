@@ -133,7 +133,7 @@ python3 scripts/cloud.py start fix/example
 
 Start runs in this checkout and creates a private plan inside Git metadata. Follow [the review procedure](IMPLEMENTATION.md#codex-cloud). For an existing task switch to its own remote branch and resume the same PR. Do not rerun start on a branch with commits. Use feature/, fix/, performance/ or ci/. Keep the local worktree helper separate.
 
-After approval, implementation and commit, run the portable tests, request both reviews and prepare a public summary from the PR template in ignored artifacts. The draft command repeats portable tests, checks generated tokens and links, and pushes only the task branch. It reuses an open PR. Check for a matching PR before retrying an interrupted submission.
+After approval, implementation and commit, run the portable tests, request both reviews and prepare a public summary from the PR template in ignored artifacts. The draft command repeats portable tests, checks generated tokens and links, and pushes only the task branch. It returns an existing Ready PR to draft even when the head SHA is unchanged. A matching head skips the push. Check for a matching PR before retrying an interrupted submission.
 
 ```sh
 python3 scripts/tests/test_automation.py

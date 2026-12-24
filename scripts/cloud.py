@@ -69,7 +69,7 @@ def draft(title, body):
         require(len(pulls) == 1 and pulls[0]['base']['ref'] == BASE and
                 pulls[0]['head']['repo']['id'] == checks.REPO_ID and not pulls[0].get('auto_merge'),
                 'Unexpected PR target or auto-merge')
-        if not pulls[0]['draft'] and pulls[0]['head']['sha'] != head:
+        if not pulls[0]['draft']:
             gh('pr', 'ready', pulls[0]['number'], '--undo', '--repo', REPO)
     if not pulls or pulls[0]['head']['sha'] != head:
         git('push', '--no-follow-tags', 'origin', f'{head}:refs/heads/{branch}')

@@ -105,3 +105,12 @@ class CloudTests(unittest.TestCase):
                 patch.object(cloud, 'api', return_value=[existing]), patch.object(cloud, 'gh') as cli:
             cloud.draft('Title', 'body.md')
             cli.assert_not_called()
+
+    def test_same_head_ready_pr_returns_to_draft_without_push(self):
+        existing = dict(self.pr, draft=False, html_url='fixture')
+        with patch.object(cloud, 'git', side_effect=[self.branch, self.head, self.base, '', self.head]) as git, \
+                patch.object(cloud, 'preflight', return_value=self.base), patch.object(cloud, 'portable'), \
+                patch.object(cloud, 'api', return_value=[existing]), patch.object(cloud, 'gh') as cli:
+            cloud.draft('Title', 'body.md')
+            cli.assert_called_once_with('pr', 'ready', existing['number'], '--undo', '--repo', checks.REPO)
+            self.assertFalse(any(call.args[0] == 'push' for call in git.call_args_list))
