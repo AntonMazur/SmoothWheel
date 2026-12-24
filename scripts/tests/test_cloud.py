@@ -40,6 +40,20 @@ class CloudTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 checks.validate_run(self.pr, {**self.run, **change})
 
+    def test_new_unbound_run_blocks_previous_success(self):
+        newer = dict(self.run, id=12, pull_requests=[], status='queued', conclusion=None)
+        with patch.object(checks.dev, 'git', side_effect=[self.head, self.branch]), \
+                patch.object(checks, 'api', side_effect=[
+                    self.pr, dict(commit=dict(sha=self.base)), dict(workflow_runs=[newer, self.run])]):
+            with self.assertRaises(ValueError):
+                checks.current(8)
+
+    def test_multiple_push_urls_rejected(self):
+        url = 'https://github.com/' + checks.REPO
+        with patch.object(cloud, 'git', side_effect=[url, url + '\nhttps://example.invalid/other']), \
+                self.assertRaises(ValueError):
+            cloud.preflight()
+
     def test_independent_current_reviews(self):
         qa = dict(head=self.head, base=self.base, agent='one', evidence='tests', verdict='PASS')
         reviewer = dict(qa, agent='two')

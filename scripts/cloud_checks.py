@@ -63,8 +63,9 @@ def current(number):
     pr = api(f'pulls/{number}')
     validate_pr(pr, number, dev.git('branch', '--show-current'), head, api('branches/develop')['commit']['sha'])
     runs = api(f'actions/workflows/ci.yml/runs?event=pull_request&head_sha={head}&per_page=100')
-    run = next((row for row in runs['workflow_runs'] if row['head_branch'] == pr['head']['ref']
-                and any(link['number'] == number for link in row['pull_requests'])), None)
+    # Never skip a pending run whose PR association is not available yet.
+    run = max((row for row in runs['workflow_runs'] if row['head_branch'] == pr['head']['ref']),
+              key=lambda row: row['id'], default=None)
     require(run, 'No associated run yet')
     validate_run(pr, run)
     return pr, run

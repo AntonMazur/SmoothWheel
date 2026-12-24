@@ -17,7 +17,7 @@ import plan
 def preflight():
     remote = git('remote', 'get-url', 'origin')
     allowed = {f'https://github.com/{REPO}', f'git@github.com:{REPO}'}
-    require(remote.removesuffix('.git') in allowed and git('remote', 'get-url', '--push', 'origin') == remote,
+    require(remote.removesuffix('.git') in allowed and git('remote', 'get-url', '--push', '--all', 'origin') == remote,
             'Check origin including its push URL')
     repo = api('')
     require(repo['id'] == checks.REPO_ID and repo['permissions']['push'], 'Push access required')
@@ -68,7 +68,7 @@ def draft(title, body):
                 'Unexpected PR target or auto-merge')
         if not pulls[0]['draft'] and pulls[0]['head']['sha'] != head:
             gh('pr', 'ready', pulls[0]['number'], '--undo', '--repo', REPO)
-    git('push', 'origin', f'{head}:refs/heads/{branch}')
+    git('push', '--no-follow-tags', 'origin', f'{head}:refs/heads/{branch}')
     if pulls:
         print(pulls[0]['html_url'])
     else:
