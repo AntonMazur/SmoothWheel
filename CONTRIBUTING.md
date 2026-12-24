@@ -12,7 +12,7 @@ Run `git fetch origin develop`, then `python3 scripts/dev.py start scroll-fix --
 
 After committing the reviewed files in the new worktree, run `python3 scripts/dev.py verify`. Read `artifacts/review/report.md` and use the [PR template](.github/pull_request_template.md) to describe the actual outcome and remaining gaps. Use `python3 scripts/dev.py report` to refresh the summary from unchanged evidence. A different commit or changed evidence requires fresh verification. See [isolated task instructions](docs/TESTING.md#isolated-tasks-and-review-reports) for dependent changes and recovery.
 
-Follow the [delivery sequence](docs/IMPLEMENTATION.md#default-sequence). Request architecture review before implementation. Run QA and Reviewer before pushing and again after CI. Target `develop` with draft task PRs. Reserve `main` for promotion from `develop`. The owner merges. Do not commit private plans or raw reports.
+Follow the [delivery sequence](docs/IMPLEMENTATION.md#default-sequence). Request architecture review before implementation. Run QA and Reviewer after implementation even for local work, require both before push and repeat after CI. Target `develop` with draft task PRs. Reserve `main` for promotion from `develop`. The owner merges. Do not commit private plans or raw reports.
 
 ## Develop
 
