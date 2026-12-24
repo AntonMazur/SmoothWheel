@@ -11,10 +11,24 @@ The coordinator follows these steps locally and in Codex Cloud. Stop at the last
 3. **After implementation.** Run both reviews before demonstrating every change, including local work without a push. Require both reviews before each task push. Reuse pre-push verdicts only for unchanged inputs. Give two independent read-only Codex agents the same head, base, diff and evidence. QA checks criteria, regressions and missing tests. Reviewer checks the root cause, architecture, privacy and rollback. Require two PASS verdicts. When authorized, push only the task branch and open or reuse a draft PR targeting `develop`.
 4. **After CI.** Monitor GitHub Actions and inspect the current `macos` result. For full runs check the build, unit tests, UI snapshots, coverage, performance and artifacts. For a reduced run identify what was skipped. Give both agents the run link, tested revision and evidence for a fresh review. Record separate verdicts and risks in the PR.
 5. **Handle feedback.** Keep or return the PR to draft while evidence is missing, CI is pending or failed, an agent is blocked or discussions remain open. Correct the cause, verify the fix and respond to the finding before resolving its thread. A changed head or base invalidates prior reviews. Update the branch and repeat steps 2–4. Recheck new CI evidence after a rerun.
-6. **Hand off.** Demonstrate the result and mark Ready for Review only when the branch is current, CI succeeded, both agents passed on current evidence and all review conversations are resolved. The owner decides acceptance and merges. For promotion, open a separate authorized `develop` → `main` PR and repeat CI, both post-CI reviews and handoff. Route fixes through `develop`.
+6. **Hand off.** Demonstrate the result and mark Ready for Review only when the branch is current, CI succeeded, both agents passed on current evidence and all review conversations are resolved. Report the PR link, tested revision, evidence and remaining risks. Follow the [session handoffs](#session-handoffs) below.
 7. **Release separately.** When requested, prepare a candidate from the accepted `main` SHA. Run fresh QA and Reviewer checks against the exact build and SHA-256 manifest, including fixes-only releases. Obtain explicit approval before publishing the verified assets. Coordinate [GitHub Release, Homebrew and website](RELEASE.md) within the authorized scope.
 
 **Enforcement.** Both protected branches require a PR, an up-to-date branch, successful GitHub Actions `macos` and resolved review conversations for contributors. The owner retains administrative bypass. Codex must never use it. Codex coordinates agent reviews in-session, without paid API workflows or automatic GitHub Review. If interrupted, resume by checking the current head, base, run and evidence. Never infer agent approval from CI or silence.
+
+## Session handoffs
+
+| Owner request | Codex work | Default stopping point |
+| --- | --- | --- |
+| Deliver a feature or fix | Open a draft into `develop`, wait for CI and run fresh QA and Reviewer checks. | Report Ready for Review and end the task. Features can accumulate in `develop`. |
+| Prepare a release | Review the complete delta, [prepare release metadata](RELEASE.md#release-handoffs) and open or reuse a draft from `develop` into `main`. Repeat steps 4–6 on this PR. | Stop at Ready for Review. Leave the merge to the owner. |
+| Verify the merged release | Confirm the promotion merged, identify its resulting `main` commit and verify the candidate with both agents. | Deliver the candidate report and stop before publication. |
+
+A task waits for CI while it runs. End at handoff without polling for a human merge. A manual merge does not wake Codex or start the next phase. Resume only on instruction and verify the remote state first.
+
+The owner may explicitly delegate a specific PR merge. Approval of a plan, a GitHub approval or a request to prepare a release alone grants no merge permission. Immediately recheck the PR, target, reviewed head and base SHAs, required checks, both verdicts and resolved conversations. If inputs changed, stop the merge, repeat verification and confirm authorization for the new revision. Use a normal merge guarded by the expected head SHA. Never bypass protection or enable auto-merge.
+
+“Merge this PR” ends after confirming the result. “Merge this promotion and verify the candidate” also authorizes the next verification phase. Neither authorizes publication.
 
 ## 1. Define the brief
 
