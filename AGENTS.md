@@ -49,3 +49,7 @@ These rules apply throughout this repository. Follow the user's authorized scope
 - Follow [RELEASE.md](docs/RELEASE.md) when a release is requested. Use immutable versioned artifacts and update checksums and the developer Homebrew tap together.
 - The current distribution is ad-hoc signed and not notarized. No paid Developer Program membership is assumed. Do not disable Gatekeeper, strip quarantine, or describe a successful signature check as notarization.
 - The public app, private `SmoothWheel-Web` repository, and public `AntonMazur/homebrew-tap` are separate projects. Record cross-repository follow-ups without copying private website files into this repository.
+
+## Codex Cloud
+- Use the [Cloud procedure](docs/IMPLEMENTATION.md#codex-cloud) in a clean checkout. Fetch and verify origin/develop even if the environment starts on main. Open task PRs against develop only. Never merge, enable auto-merge, publish, or change branch protection as part of this flow.
+- Keep the proposal private until reviewed. Wait for explicit approval before implementation. Before any push, run independent QA and Reviewer agents on the same commit. Keep a draft while macOS evidence or a verdict is pending. After every change, obtain both reviews again. A missing agent, inaccessible evidence or stale SHA blocks readiness.
