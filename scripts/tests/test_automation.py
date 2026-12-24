@@ -18,6 +18,7 @@ import zipfile
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import ci
+from coverage_paths import APP_FILES, file_coverage
 import dev
 import plan
 from test_retry_macos import RetryTests
@@ -26,6 +27,16 @@ release = runpy.run_path(str(SCRIPTS / 'verify-release.py'))
 
 
 class AutomationTests(unittest.TestCase):
+    def test_coverage_requires_exact_unique_nested_path(self):
+        name = 'ScrollEngine.swift'
+        path = 'Sources/SmoothWheelAppCore/Engine/' + name
+        other = 'Sources/Other/' + name
+        with patch.dict(APP_FILES, {name: path}):
+            self.assertEqual(file_coverage({path: 42}, name), 42)
+            for files in ({}, {other: 42}, {path: 42, other: 99}):
+                with self.subTest(files=files), self.assertRaises(ValueError):
+                    file_coverage(files, name)
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -111,7 +122,7 @@ class AutomationTests(unittest.TestCase):
         coverage = dict(covered=9, count=10, percent=90)
         dev.write(Path('artifacts/coverage/summary.json'), dict(
             modules=dict.fromkeys(dev.COVERAGE, coverage),
-            files={'Sources/SmoothWheelAppCore/' + name: coverage for name in dev.FILES}))
+            files={APP_FILES[name]: coverage for name in dev.FILES}))
         timing = dict(samples=1200, p95Ms=0.42, note='PRIVATE')
         dev.write(Path('artifacts/performance/callbacks.json'), dict.fromkeys(dev.TIMINGS, timing))
         dev.write(Path('artifacts/performance/saved-presets.json'), timing)
@@ -285,7 +296,7 @@ class AutomationTests(unittest.TestCase):
         for name in ('functional', 'routing', 'ui', 'snapshots'):
             (tests / f'{name}-swift-testing.xml').write_text(
                 '<testsuites><testsuite><testcase/><testcase><skipped/></testcase></testsuite></testsuites>')
-        coverage = {'modules': {}, 'files': {'Sources/SmoothWheelAppCore/ScrollEngine.swift': {}}}
+        coverage = {'modules': {}, 'files': {APP_FILES['ScrollEngine.swift']: {}}}
         (self.root / 'artifacts/coverage/summary.json').write_text(json.dumps(coverage))
         data = dict(samples=1000, p50Ms=0.1, p95Ms=0.2, maximumMs=0.3, private='excluded')
         perf = self.root / 'artifacts/performance'

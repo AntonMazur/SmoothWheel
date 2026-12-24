@@ -12,6 +12,7 @@ import Testing
     defer { engine.stop() }
     engine.excluded = ["excluded.chat"]; engine.enabled = true
     let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: -3, wheel2: 0, wheel3: 0))
+    event.flags = []
     event.location = CGPoint(x: 200, y: 200)
     event.setIntegerValueField(.eventTargetUnixProcessID, value: 101)
     #expect(engine.handle(type: .scrollWheel, event: event)?.takeUnretainedValue() === event)
@@ -37,6 +38,7 @@ import Testing
     defer { engine.stop() }
     engine.excluded = ["excluded.chat"]; engine.enabled = true
     let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 3, wheel2: 0, wheel3: 0))
+    event.flags = []
     event.location = CGPoint(x: 200, y: 200)
     event.setIntegerValueField(.eventTargetUnixProcessID, value: 202)
     #expect(engine.handle(type: .scrollWheel, event: event) == nil)

@@ -48,6 +48,7 @@ private struct LandingTrial: Codable {
             now = input.timeMs / 1000
             let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line,
                 wheelCount: 2, wheel1: input.y.signum(), wheel2: input.x.signum(), wheel3: 0))
+            event.flags = []
             event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(input.y))
             event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(input.x))
             event.setIntegerValueField(.eventTargetUnixProcessID, value: 42)
