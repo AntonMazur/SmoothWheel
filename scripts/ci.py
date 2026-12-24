@@ -104,11 +104,17 @@ def main():
         except (ValueError, subprocess.CalledProcessError) as error:
             print(error)
             results['diff-and-links'] = 'failed'
-    if not prose_only(paths):
+    is_pr = os.getenv('GITHUB_EVENT_NAME') == 'pull_request'
+    if is_pr or not prose_only(paths):
         subprocess.run(['swift', '--version'], check=True)
         subprocess.run(['xcodebuild', '-version'], check=True)
         results.update(run_stages(STAGES))
     report = dict(sha=sha, stages=results)
+    if is_pr:
+        pull = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())['pull_request']
+        report['pullRequest'] = dict(repository=os.environ['GITHUB_REPOSITORY'], pr=str(pull['number']),
+                                     head=pull['head']['sha'], base=pull['base']['sha'],
+                                     run=os.environ['GITHUB_RUN_ID'], attempt=os.environ['GITHUB_RUN_ATTEMPT'])
     if results.get('build') == 'passed':
         report['appSHA256'] = hashlib.sha256(Path('releases/SmoothWheel.zip').read_bytes()).hexdigest()
     Path('artifacts/stages.json').write_text(json.dumps(report, indent=2))

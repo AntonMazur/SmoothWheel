@@ -113,3 +113,11 @@ A feature can be implemented while physical validation or publication remains pe
 ## 7. Publish when requested
 
 Final feature acceptance is not by itself a release request. When publication is requested, follow RELEASE.md. Building a ZIP is not a GitHub release. Keep existing release assets immutable, publish only reviewed public files, and coordinate the app download, developer-maintained tap, and separate website within the requested scope. Do not claim notarization or silently buy a membership; the current free distribution uses ad-hoc signing and documents first-launch approval.
+
+## Codex Cloud
+
+Start with [Cloud commands](TESTING.md#cloud-commands). Verify the repository and both agent capabilities. Prepare a private plan from the template and obtain explicit approval. Only then implement, test, inspect the public diff, commit and request two independent read-only reviews of the same head and base. QA checks criteria, failures and evidence. Reviewer checks cause, architecture, privacy and neighboring regressions. Keep private plans, prompts and raw outputs off GitHub.
+
+Open or reuse one draft for macOS evidence. Remain in this session to monitor the run. Inspect failures and correct the cause with a regression test. After three unsuccessful code corrections, stop with the diagnosis. Retry a confirmed infrastructure failure once. Never retry just because the run is queued. A changed base requires incorporating the new develop revision and checking the resulting commit again. Never weaken checks or regenerate baselines to pass.
+
+Give the current Actions evidence to both reviewers. Record real verdicts only. Update the PR summary with the run link, SHA, aggregate measurements and open risks. Mark ready only after the final check and two independent PASS verdicts. Return the PR to the owner. No automatic merge or publication.

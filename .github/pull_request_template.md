@@ -37,3 +37,12 @@
 - [ ] Thresholds and reviewed baselines are preserved or changes have separate approval.
 
 User acceptance is pending unless explicitly recorded. Merging does not authorize a release.
+
+## Independent reviews
+
+| Role | Head and base SHA | Verdict | Evidence and resolution |
+| --- | --- | --- | --- |
+| QA | | Pending | |
+| Reviewer | | Pending | |
+
+Keep the PR in draft until both reviews and the current macOS run pass. Link the run and report the tested merge SHA. Never include private plans or credentials.

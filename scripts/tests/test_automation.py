@@ -18,6 +18,7 @@ import zipfile
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import ci
+import cloud_checks as cloud
 from coverage_paths import APP_FILES, file_coverage
 import dev
 import plan
@@ -319,6 +320,31 @@ class AutomationTests(unittest.TestCase):
         self.assertEqual(json.loads(report)['validation']['functionalTestsPassed'], 2)
         self.assertEqual(json.loads(report)['validation']['uiTestsPassed'], 2)
 
+    def test_cloud_evidence(self):
+        self.workspace()
+        self.stage_fixture()
+        path = Path('artifacts/stages.json')
+        report = json.loads(path.read_text())
+        report['stages']['diff-and-links'] = 'passed'
+        report['pullRequest'] = dict(repository=cloud.REPO, pr='10', head='a'*40, base='b'*40,
+                                     run='12', attempt='1')
+        pr = dict(number=10, head=dict(sha='a'*40), base=dict(sha='b'*40), merge_commit_sha=report['sha'])
+        run = dict(id=12, run_attempt=1)
+        for image in (ci.ROOT / dev.SNAPSHOTS).glob('*.png'):
+            dev.write(Path('artifacts/tests') / (image.stem + '.comparison.json'),
+                      dict(changedPixelFraction=0, meanChannelError=0))
+        Path('artifacts/tests/sample.comparison.json').unlink()
+        dev.write(path, report)
+        self.assertEqual(cloud.validate_evidence(pr, run)['issues'], [])
+        for key in report['pullRequest']:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                dev.write(path, dict(report, pullRequest=dict(report['pullRequest'], **{key: 'stale'})))
+                cloud.validate_evidence(pr, run)
+        dev.write(path, report)
+        Path('artifacts/tests/routing-swift-testing.xml').unlink()
+        with self.assertRaises(ValueError):
+            cloud.validate_evidence(pr, run)
+
     def test_private_source(self):
         archive = self.root / 'source.zip'
         with zipfile.ZipFile(archive, 'w') as output:
@@ -328,8 +354,10 @@ class AutomationTests(unittest.TestCase):
 
 
 if __name__ == '__main__':
+    from test_cloud import CloudTests
     tests = unittest.defaultTestLoader.loadTestsFromTestCase(AutomationTests)
     tests.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(RetryTests))
+    tests.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(CloudTests))
     names = [case.id() for case in tests]
     result = unittest.TextTestRunner(verbosity=2).run(tests)
     suite = ET.Element('testsuite', tests=str(result.testsRun), errors=str(len(result.errors)),

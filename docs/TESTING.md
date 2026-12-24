@@ -127,3 +127,34 @@ Once installed on the default branch, [the retry workflow](../.github/workflows/
 A failed run qualifies only when GitHub reports that the hosted runner was never acquired, the sole job has no assigned runner or steps, and the run still matches the current in-repository PR or protected branch. The controller rechecks after 2 minutes for attempt two and after 5 minutes for attempt three. Manual reruns count toward that limit. The first controller watches for up to 20 minutes for the second result. Duplicate events serialize by run ID.
 
 A queued job, user cancellation, test or build failure, changed revision, fork or missing evidence cannot trigger recovery. Keep the PR in draft until the original required check passes and fresh reviews finish. After three attempts report the run link and failure. Never lower thresholds or substitute the controller result for macOS CI.
+## Cloud commands
+
+Select the SmoothWheel environment. In the project root, use Git, Python 3.9+ and authenticated GitHub CLI with repository, Actions and artifact access. Use the environment's existing authentication. Never store tokens in this repository. When starting on main, first fetch and switch to the reviewed develop checkout in a clean task. Stop on missing access or divergent work.
+
+```sh
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop
+git switch --detach origin/develop
+python3 scripts/cloud.py preflight
+python3 scripts/cloud.py start fix/example
+```
+
+Start runs in this checkout and creates a private plan inside Git metadata. Follow [the review procedure](IMPLEMENTATION.md#codex-cloud). For an existing task switch to its own remote branch and resume the same PR. Do not rerun start on a branch with commits. Use feature/, fix/, performance/ or ci/. Keep the local worktree helper separate.
+
+After approval, implementation and commit, run the portable tests, request both reviews and prepare a public summary from the PR template in ignored artifacts. The draft command repeats portable tests, checks generated tokens and links, and pushes only the task branch. It returns an existing Ready PR to draft even when the head SHA is unchanged. A matching head skips the push. Check for a matching PR before retrying an interrupted submission.
+
+```sh
+python3 scripts/tests/test_automation.py
+python3 scripts/cloud.py draft --title "Describe the reviewed change" --body-file artifacts/body.md
+gh pr checks "$PR" --watch
+python3 scripts/cloud.py check "$PR"
+```
+
+Use the returned PR number for PR. Inspect the workflow with gh run view on failure. For an infrastructure failure use gh run rerun once on the same run ID. The macOS workflow downloads both artifacts into fresh runner storage and validates their contents, including XML, image differences, coverage, timings and the app digest. The check command requires the successful verification step for the exact merge SHA, run attempt and both live artifact IDs. Read the aggregate metrics in the Actions summary. On machines with download access, add `--download-again` for a second independent check of both archives. Hosted macOS remains mandatory, including snapshots and release-mode budgets. A local Linux run covers portable tooling only.
+
+Create a private artifacts/reviews.json object keyed by QA and Reviewer. Each value contains agent (distinct identifier), head and base (full reviewed SHAs), verdict and evidence (a concise finding). These are agent-reported records, not server authentication. Run the following only after updating the PR description and confirming the current checks. Readiness does not authorize merging.
+
+```sh
+python3 scripts/cloud.py ready "$PR" --reviews artifacts/reviews.json
+```
+
+If a task is interrupted, recheck the PR number, branch and base. Reacquire any missing reviews. Never rely on a cached report from an earlier attempt.
