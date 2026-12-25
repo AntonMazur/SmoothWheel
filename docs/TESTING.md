@@ -87,7 +87,7 @@ The distributions also include nearest-rank `p99Ms`. `reversalLatency` measures 
 
 Use a clean checkout on macOS 26. Run `python3 scripts/tests/test_automation.py` for tooling tests or `python3 scripts/ci.py` to reproduce the full job. The latter replaces generated reports and the local build ZIP. It sets CI mode and disables snapshot recording. It runs tooling, Swift tests, optimized measurements and the release build in sequence even if an earlier stage fails. Any failed stage or missing required output fails the job. Inspect `artifacts/stages.json` and the corresponding XML, coverage, snapshot and measurement reports.
 
-The macOS job runs for pull requests and pushes to main. Only changes confined to README.md, CONTRIBUTING.md and Markdown under docs/ take the diff and local-link path. The link check covers inline relative Markdown links, excluding anchors. Unknown paths trigger all checks. Superseded PR jobs cancel. The job keeps test evidence for 14 days. Selecting the macos job as a required check is a separate repository setting.
+Every pull request runs the full macOS job. On pushes to main or develop, only changes confined to README.md, CONTRIBUTING.md and Markdown under docs/ take the diff and local-link path. The link check covers inline relative Markdown links, excluding anchors. Unknown paths trigger all checks. Superseded PR jobs cancel. The job keeps test evidence for 14 days. Both protected branches require the `macos` check. See the [delivery sequence](IMPLEMENTATION.md#default-sequence) for agent reviews.
 
 The three asynchronous resolver tests run together in a dedicated process to keep synchronous AppKit work off their main run loop. Their profiles join the coverage merge and their report contributes to the functional count. The old and new targets overlap in the stale-result test, so pointer containment alone cannot pass it. For repeated focused checks use the following command after a full build.
 
@@ -106,10 +106,11 @@ The native keyboard, display clock and transition checks retain their normal gra
 
 ## Isolated tasks and review reports
 
-Start in a checkout containing the development commands. For ordinary work use the first command below. It fetches origin/main and creates a sibling worktree named after the checkout and slug, on branch work/scroll-fix. Use `--base <local-ref>` for dependent work when the tools or prerequisites have not landed on main. This explicit option uses that local revision without a fetch. Choose a revision that contains the CLI and CI scripts.
+Fetch the task base explicitly. The local helper defaults to `origin/main` and uses a local `work/scroll-fix` branch. With `--base` it uses the supplied revision without fetching. Map that branch to a shared prefix when pushing.
 
 ```sh
-python3 scripts/dev.py start scroll-fix
+git fetch origin develop &&
+python3 scripts/dev.py start scroll-fix --base origin/develop
 # In the printed directory, fill out the generated plan and obtain approval.
 # Implement the reviewed change and commit only the intended public inputs.
 python3 scripts/dev.py verify
