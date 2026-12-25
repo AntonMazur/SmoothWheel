@@ -22,6 +22,7 @@ import cloud_checks as cloud
 from coverage_paths import APP_FILES, file_coverage
 import dev
 import plan
+from test_retry_macos import RetryTests
 
 release = runpy.run_path(str(SCRIPTS / 'verify-release.py'))
 
@@ -355,6 +356,7 @@ class AutomationTests(unittest.TestCase):
 if __name__ == '__main__':
     from test_cloud import CloudTests
     tests = unittest.defaultTestLoader.loadTestsFromTestCase(AutomationTests)
+    tests.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(RetryTests))
     tests.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(CloudTests))
     names = [case.id() for case in tests]
     result = unittest.TextTestRunner(verbosity=2).run(tests)

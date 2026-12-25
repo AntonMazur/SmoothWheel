@@ -121,6 +121,14 @@ The task plan stays local. Only the untracked plan identified in the worktree me
 
 Verification runs the full local CI suite even for documentation. It replaces generated CI evidence and the build ZIP. The reports in `artifacts/review/report.md` and `report.json` contain aggregate results. Copy the relevant figures into the PR template after review. The local manifest in the worktree Git directory binds evidence digests to the commit and run ID. Rebuilding the report does not run CI. Treat a nonzero exit, missing inputs, changed evidence or a different HEAD as requiring investigation and fresh verification. Only one dev.py verification or report operation may run per worktree. Do not run standalone build scripts in parallel in that checkout.
 
+## Hosted macOS capacity
+
+Once installed on the default branch, [the retry workflow](../.github/workflows/retry-macos.yml) uses a standard Ubuntu runner to inspect completed **Build and test** failures. It runs trusted default-branch code only. It never checks out PR code or downloads artifacts. The required check still runs on `macos-26`.
+
+A failed run qualifies only when GitHub reports that the hosted runner was never acquired, the sole job has no assigned runner or steps, and the run still matches the current in-repository PR or protected branch. The controller rechecks after 2 minutes for attempt two and after 5 minutes for attempt three. Manual reruns count toward that limit. The first controller watches for up to 20 minutes for the second result. Duplicate events serialize by run ID.
+
+A queued job, user cancellation, test or build failure, changed revision, fork or missing evidence cannot trigger recovery. Keep the PR in draft until the original required check passes and fresh reviews finish. After three attempts report the run link and failure. Never lower thresholds or substitute the controller result for macOS CI.
+
 ## Cloud commands
 
 Select the SmoothWheel environment. In the project root, use Git, Python 3.9+ and authenticated GitHub CLI with repository, Actions and artifact access. Use the environment's existing authentication. Never store tokens in this repository. When starting on main, first fetch and switch to the reviewed develop checkout in a clean task. Stop on missing access or divergent work.
@@ -143,7 +151,7 @@ gh pr checks "$PR" --watch
 python3 scripts/cloud.py check "$PR"
 ```
 
-Use the returned PR number for PR. Inspect the workflow with gh run view on failure. For an infrastructure failure use gh run rerun once on the same run ID. The macOS workflow downloads both artifacts into fresh runner storage and validates their contents, including XML, image differences, coverage, timings and the app digest. The check command requires the successful verification step for the exact merge SHA, run attempt and both live artifact IDs. Read the aggregate metrics in the Actions summary. On machines with download access, add `--download-again` for a second independent check of both archives. Hosted macOS remains mandatory, including snapshots and release-mode budgets. A local Linux run covers portable tooling only.
+Use the returned PR number for PR. Inspect the workflow with gh run view on failure. For a confirmed runner allocation failure, follow [Hosted macOS capacity](#hosted-macos-capacity). Never compete with an active controller or exceed three total attempts, including manual runs. For other confirmed infrastructure failures use gh run rerun once on the same run ID. The macOS workflow downloads both artifacts into fresh runner storage and validates their contents, including XML, image differences, coverage, timings and the app digest. The check command requires the successful verification step for the exact merge SHA, run attempt and both live artifact IDs. Read the aggregate metrics in the Actions summary. On machines with download access, add `--download-again` for a second independent check of both archives. Hosted macOS remains mandatory, including snapshots and release-mode budgets. A local Linux run covers portable tooling only.
 
 Create a private artifacts/reviews.json object keyed by QA and Reviewer. Each value contains agent (distinct identifier), head and base (full reviewed SHAs), verdict and evidence (a concise finding). These are agent-reported records, not server authentication. Run the following only after updating the PR description and confirming the current checks. Readiness does not authorize merging.
 
