@@ -35,7 +35,7 @@
 
 > The download is **ad-hoc signed and not notarized**. macOS may require explicit approval before opening it. Accessibility permission is required. [Compatibility details](#compatibility-and-known-limitations).
 
-[New in 0.5.0](https://smoothwheel.app/whats-new/) · Launch at login, switch presets from the menu bar and pause smoothing with **Control–Option–Command–S**.
+[New in 0.5.1](CHANGELOG.md#051--2026-12-26) · Small wheel steps can start sooner, repeated steps keep their distance, and each axis responds independently when you reverse direction. [Version history](https://smoothwheel.app/whats-new/)
 
 ## Make scrolling feel right
 
@@ -112,7 +112,7 @@ Using a Logitech, Razer, Microsoft, or another standard mouse? A five-minute tes
 
 ## Compatibility and known limitations
 
-Version **0.5.0** is an Apple Silicon build, ad-hoc signed and not notarized. Physical Razer testing and native event/frame-clock regressions have been performed; broad application compatibility and the oldest supported macOS still need validation. Slight landing movement remains reported in Gmail. The reverted Chrome-specific trial is documented in the [changelog](CHANGELOG.md).
+Version **0.5.1** targets Apple Silicon Macs running macOS 13 or later. The app is ad-hoc signed and is not notarized. Broader testing with physical mice, third-party apps and macOS 13 is still pending. Slight movement at the end of a scroll has been reported in Gmail. See the [changelog](CHANGELOG.md) for details of the reverted Chrome-specific trial.
 
 ## Saved presets
 

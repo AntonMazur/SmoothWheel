@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.1 — 2026-12-26
+
+- **Small wheel steps can start sooner.** At high smoothing, short scrolls can finish with shorter gaps between the last few pixels.
+- **Repeated steps keep their distance.** SmoothWheel carries fractional pixels between nearby wheel steps so rounding each step separately no longer changes the total distance.
+- **Direction changes use the correct timing.** Reversing one axis leaves the other axis moving as before. After a delayed frame, SmoothWheel recovers lost time gradually.
+
+### Installing or updating
+
+For Apple Silicon Macs running macOS 13 or later. The app is ad-hoc signed and is not notarized. Your presets and preferences stay on your Mac. If smoothing stays off after an update, quit SmoothWheel, remove its old entry under System Settings → Privacy & Security → Accessibility, add SmoothWheel from Applications and reopen it.
+
+[Installation guide](docs/INSTALL.md) · [Known limitations](docs/COMPATIBILITY.md)
+
 ## 0.5.0 — 2026-12-23
 
 - **Start quietly.** After Accessibility setup, SmoothWheel opens in the menu bar with smoothing enabled and your settings restored. Turn on Launch at Login to start automatically when you sign in.
