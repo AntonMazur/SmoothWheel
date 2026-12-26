@@ -368,3 +368,25 @@ func slowBurstKeepsFractionalCredit(hz: Int) {
     #expect(total == 72)
     #expect(!axis.needsFrame)
 }
+
+@Test(arguments: [-3.9, 3.9])
+func timedRefillPreservesFractionalMotionAcrossClockPause(distance: Double) {
+    var axis = ScrollSmoother()
+    axis.add(distance, at: 0)
+    var total = 0
+    for _ in 0..<10 { total += Int(axis.step(seconds: 1 / 120, smoothing: 0.45)) }
+    #expect(axis.needsFrame)
+    total += Int(axis.step(seconds: 1 / 120, smoothing: 0.45))
+    #expect(!axis.needsFrame && axis.remaining != 0)
+    var paused = axis
+    paused.advanceIdle(seconds: 1 / 120, smoothing: 0.45)
+    #expect(axis.step(seconds: 1 / 120, smoothing: 0.45) == 0)
+    axis.add(distance, at: 0.1)
+    paused.add(distance, at: 0.1)
+    for _ in 0..<16 {
+        let points = axis.step(seconds: 1 / 120, smoothing: 0.45)
+        #expect(paused.step(seconds: 1 / 120, smoothing: 0.45) == points)
+        total += Int(points)
+    }
+    #expect(total == Int((distance * 2).rounded()))
+}

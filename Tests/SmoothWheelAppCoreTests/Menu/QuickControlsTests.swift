@@ -59,7 +59,7 @@ private final class TestShortcut: SmoothingShortcut {
     let choices = try #require(menu.item(withTitle: "Presets")?.submenu)
     #expect(choices.item(withTitle: "Reading")?.state == .on)
     choices.performActionForItem(at: choices.indexOfItem(withTitle: "Precise"))
-    #expect(engine.speed == 0.8 && engine.reversed && !engine.enabled)
+    #expect(engine.speed == 1.0 && engine.reversed && !engine.enabled)
     app.menuWillOpen(menu)
     #expect(choices.item(withTitle: "Precise")?.state == .on)
     choices.performActionForItem(at: choices.indexOfItem(withTitle: "Reading"))

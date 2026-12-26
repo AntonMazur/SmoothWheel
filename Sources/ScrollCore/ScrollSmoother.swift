@@ -79,7 +79,11 @@ public struct ScrollSmoother {
         // Allow one 60 Hz refresh per input point, never longer than the
         // observed interval for a complete, isolated refill.
         let durationLimit = max(Self.shortDurationLimit, distance / 60)
-        return min(durationLimit, interval * (impulseSize / distance))
+        // The last display tick can precede the new input. Preserve up to
+        // one 60 Hz frame of unfinished travel at the same rate. Compressing
+        // it into the next step makes rounding fire early, then skip a frame.
+        let carry = max(0, impulseSize - distance) * interval / distance
+        return min(durationLimit, interval) + min(1.0 / 60, carry)
     }
 
     public mutating func step(seconds: Double, smoothing: Double) -> Int32 {
@@ -123,7 +127,14 @@ public struct ScrollSmoother {
             // that shorter tail more of the smoothing range at low settings.
             let fixedOnset = impulseSize <= 3
             let amount = min(1, max(0, smoothing))
-            let blend = fixedOnset ? amount.squareRoot() : amount
+            var blend = fixedOnset ? amount.squareRoot() : amount
+            if !fixedOnset && lastShortInput != nil {
+                // Only timestamped steps can transition into cadence pacing.
+                // Nearest rounding can finish half a point early. Ease the
+                // landing toward the refill window at moderate smoothing.
+                let rest = 1 - amount
+                blend = 1 - rest * rest * rest
+            }
             let duration = Self.shortRamp + (Self.shortDurationLimit - Self.shortRamp) * blend
             segment = Segment(curve: fixedOnset ? .shortInput : .paced, distance: remaining,
                               speed: remaining / (fixedOnset ? Self.shortRamp : duration), duration: duration)

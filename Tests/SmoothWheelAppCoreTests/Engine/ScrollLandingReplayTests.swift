@@ -188,54 +188,81 @@ private struct LandingTrial: Codable {
 @Test @MainActor func slowWheelCadence() throws {
     // Max gap and mean coefficient of variation across four display phases.
     // CV ceilings are 80% of the pre-fix production replay at 60 and 120 Hz.
-    let limits: [(ScrollPreset, Int, Double, Double)] = [
-        (.precise, 60, 66.67, 0.4459), (.precise, 120, 58.34, 0.4330),
-        (.balanced, 60, 50.01, 0.5154), (.balanced, 120, 50.01, 0.4718),
-        (.relaxed, 60, 50.01, 0.3876), (.relaxed, 120, 50.01, 0.3946)
+    // Preserve the original settings for upgrades and tighten the gap
+    // limits for the faster defaults against the previous measured maxima.
+    let limits: [(ScrollPreset, Int, Double, Double, Double, Double)] = [
+        // preset, Hz, previous speed, previous gap limit, new gap limit, CV limit
+        (.precise, 60, 0.8, 66.67, 66.67, 0.4459), (.precise, 120, 0.8, 58.34, 50.01, 0.4330),
+        (.balanced, 60, 1.0, 50.01, 33.34, 0.5154), (.balanced, 120, 1.0, 50.01, 33.34, 0.4718),
+        (.relaxed, 60, 1.2, 50.01, 50.01, 0.3876), (.relaxed, 120, 1.2, 50.01, 41.68, 0.3946)
     ]
-    for (preset, hz, maxGap, maxVariation) in limits {
-        for sign: Int32 in [-1, 1] {
-            let inputs = (0..<8).map { WheelInput(timeMs: Double(1 + 100 * $0), y: sign) }
-            var variations = [Double]()
-            var worstGap = 0.0
-            for phase in [0.0, 0.25, 0.5, 0.75] {
-                let trial = try replay(preset.rawValue, inputs: inputs, hz: hz, phase: phase,
-                                       speed: preset.speed, smoothing: preset.smoothing)
-                let single = try replay("isolated", inputs: [inputs[0]], hz: hz, phase: phase,
-                                        speed: preset.speed, smoothing: preset.smoothing)
-                #expect(trial.frames.first?.timeMs == single.frames.first?.timeMs)
-                #expect(trial.totalY == Int((24 * preset.speed).rounded()) * Int(sign))
-                #expect(trial.frames.allSatisfy { $0.y == Int(sign) && $0.x == 0 })
-                let last = try #require(trial.frames.last)
-                #expect(last.timeMs - 701 <= 120)
-                let times = trial.frames.map(\.timeMs)
-                let gaps = zip(times.dropFirst(), times).map { $0 - $1 }
-                let longest = try #require(gaps.max())
-                worstGap = max(worstGap, longest)
-                let mean = gaps.reduce(0, +) / Double(gaps.count)
-                let variance = gaps.reduce(0.0) { $0 + ($1 - mean) * ($1 - mean) } / Double(gaps.count)
-                variations.append(variance.squareRoot() / mean)
-            }
-            #expect(worstGap <= maxGap, "\(preset) at \(hz) Hz")
-            #expect(variations.reduce(0, +) / 4 <= maxVariation, "\(preset) at \(hz) Hz")
+    for (preset, hz, previous, oldGap, newGap, maxVariation) in limits {
+        try checkCadence(preset, speed: previous, hz: hz, maxGap: oldGap, maxVariation: maxVariation)
+        try checkCadence(preset, speed: preset.speed, hz: hz, maxGap: newGap, maxVariation: maxVariation)
+    }
+}
+
+@MainActor private func checkCadence(_ preset: ScrollPreset, speed: Double, hz: Int,
+                                     maxGap: Double, maxVariation: Double) throws {
+    for sign: Int32 in [-1, 1] {
+        let inputs = (0..<8).map { WheelInput(timeMs: Double(1 + 100 * $0), y: sign) }
+        var variations = [Double]()
+        var worstGap = 0.0
+        for phase in [0.0, 0.25, 0.5, 0.75] {
+            let trial = try replay(preset.rawValue, inputs: inputs, hz: hz, phase: phase,
+                                   speed: speed, smoothing: preset.smoothing)
+            let single = try replay("isolated", inputs: [inputs[0]], hz: hz, phase: phase,
+                                    speed: speed, smoothing: preset.smoothing)
+            #expect(trial.frames.first?.timeMs == single.frames.first?.timeMs)
+            #expect(trial.totalY == Int((24 * speed).rounded()) * Int(sign))
+            #expect(trial.frames.allSatisfy { $0.y == Int(sign) && $0.x == 0 })
+            let last = try #require(trial.frames.last)
+            #expect(last.timeMs - 701 <= 120)
+            let times = trial.frames.map(\.timeMs)
+            let gaps = zip(times.dropFirst(), times).map { $0 - $1 }
+            let longest = try #require(gaps.max())
+            worstGap = max(worstGap, longest)
+            let mean = gaps.reduce(0, +) / Double(gaps.count)
+            let variance = gaps.reduce(0.0) { $0 + ($1 - mean) * ($1 - mean) } / Double(gaps.count)
+            variations.append(variance.squareRoot() / mean)
         }
+        #expect(worstGap <= maxGap, "\(preset) at \(hz) Hz")
+        #expect(variations.reduce(0, +) / 4 <= maxVariation, "\(preset) at \(hz) Hz")
     }
 }
 
 @Test @MainActor func slowWheelCadenceSpreadsLargerRelaxedSteps() throws {
     // A 3-point notch at 1.2x carries 10.8 points. Compressing that much
     // travel into 100 ms creates a recurring pause at 150 ms spacing.
-    let preset = ScrollPreset.relaxed
+    for speed in [1.2, ScrollPreset.relaxed.speed] {
+        try checkSparseSteps(speed: speed)
+    }
+}
+
+@MainActor private func checkSparseSteps(speed: Double) throws {
     for hz in [60, 120] {
         for phase in [0.0, 0.25, 0.5, 0.75] {
             let inputs = (0..<8).map { WheelInput(timeMs: Double(1 + 150 * $0), y: 3) }
             let trial = try replay("sparse", inputs: inputs, hz: hz, phase: phase,
-                                   speed: preset.speed, smoothing: preset.smoothing)
-            #expect(trial.totalY == 86)
+                                   speed: speed, smoothing: ScrollPreset.relaxed.smoothing)
+            #expect(trial.totalY == Int((72 * speed).rounded()))
             let last = try #require(trial.frames.last)
             #expect(last.timeMs - 1051 <= 150 + 1000 / Double(hz))
             for (a, b) in zip(trial.frames, trial.frames.dropFirst()) {
                 #expect(b.timeMs - a.timeMs <= 50.01)
+            }
+        }
+    }
+}
+
+@Test @MainActor func builtInTravel() throws {
+    for (preset, speed, points) in [(ScrollPreset.precise, 1.0, 90), (.balanced, 1.3, 117), (.relaxed, 1.6, 144)] {
+        #expect(preset.speed == speed)
+        for hz in [60, 120] {
+            for sign: Int32 in [-1, 1] {
+                let trial = try replay(preset.rawValue, inputs: [WheelInput(timeMs: 1, y: 30 * sign)],
+                                       hz: hz, speed: preset.speed, smoothing: preset.smoothing)
+                #expect(trial.totalY == points * Int(sign))
             }
         }
     }
