@@ -25,7 +25,7 @@ class PresetCard: NSView {
     }
 }
 
-/// Shared Soft Form alert surface, heading and paired actions.
+/// Shared Soft Form alert surface, heading and actions.
 final class DesignAlertPanel: PresetCard {
     static let panelWidth: CGFloat = 320
     static let inset = DesignTokens.Space.lg
@@ -33,47 +33,87 @@ final class DesignAlertPanel: PresetCard {
     let title: NSTextField
     let symbolTile = DesignSurface()
 
-    init(title text: String, symbol name: String, destructive: Bool = false) {
+    enum Style { case form, destructive, informational }
+
+    init(title text: String, symbol name: String, style: Style = .form) {
+        let informational = style == .informational
+        let centered = style != .form
         title = NSTextField(wrappingLabelWithString: text)
         super.init(frame: NSRect(x: 0, y: 0, width: Self.panelWidth, height: 0))
         setAccessibilityLabel(text)
 
         let inset = Self.inset
-        let tileSize = DesignTokens.Space.xl
-        symbolTile.frame = NSRect(x: destructive ? (Self.panelWidth - tileSize) / 2 : inset,
+        let tileSize = informational ? DesignTokens.Space.xl + inset : DesignTokens.Space.xl
+        symbolTile.frame = NSRect(x: centered ? (Self.panelWidth - tileSize) / 2 : inset,
                                   y: inset, width: tileSize, height: tileSize)
-        symbolTile.fill = destructive ? DesignTokens.accentWash : DesignTokens.mint
-        symbolTile.radius = DesignTokens.Radius.small
+        symbolTile.fill = centered ? DesignTokens.accentWash : DesignTokens.mint
+        symbolTile.radius = informational ? tileSize / 2 : DesignTokens.Radius.small
         symbolTile.outlined = false
         if let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) {
             let icon = NSImageView(image: image)
             icon.frame = symbolTile.bounds
             icon.imageScaling = .scaleNone
-            icon.symbolConfiguration = .init(pointSize: DesignTokens.Font.body, weight: .medium)
-            icon.contentTintColor = destructive ? DesignTokens.accentText : DesignTokens.text
+            icon.symbolConfiguration = .init(pointSize: informational ? 27 : DesignTokens.Font.body, weight: .medium)
+            icon.contentTintColor = style == .destructive ? DesignTokens.accentText : DesignTokens.text
             icon.setAccessibilityElement(false)
             symbolTile.addSubview(icon)
         }
         contentView.addSubview(symbolTile)
+        if informational {
+            let badge = DesignSurface(frame: NSRect(x: symbolTile.frame.maxX - 22, y: symbolTile.frame.maxY - 21,
+                                                     width: 24, height: 24))
+            badge.radius = 12
+            badge.fill = DesignTokens.surfaceRaised
+            badge.outlined = false
+            let disc = DesignSurface(frame: badge.bounds.insetBy(dx: 2, dy: 2))
+            disc.radius = 10
+            disc.fill = DesignTokens.mint
+            disc.outlined = false
+            let check = NSImageView(frame: disc.bounds)
+            check.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)
+            check.symbolConfiguration = .init(pointSize: 11, weight: .medium)
+            check.contentTintColor = DesignTokens.text
+            check.setAccessibilityElement(false)
+            disc.addSubview(check)
+            badge.addSubview(disc)
+            contentView.addSubview(badge)
+        }
 
         title.font = .systemFont(ofSize: 20, weight: .semibold)
         title.textColor = DesignTokens.text
-        title.alignment = destructive ? .center : .left
-        let titleX = destructive ? inset : symbolTile.frame.maxX + DesignTokens.Space.sm
+        title.alignment = centered ? .center : .left
+        let titleX = centered ? inset : symbolTile.frame.maxX + DesignTokens.Space.sm
         let titleWidth = Self.panelWidth - inset - titleX
         let titleHeight = max(24, Self.textHeight(title, width: titleWidth))
-        let titleY = destructive ? symbolTile.frame.maxY + DesignTokens.Radius.control
+        let titleY = informational ? symbolTile.frame.maxY + DesignTokens.Space.md
+            : style == .destructive ? symbolTile.frame.maxY + DesignTokens.Radius.control
             : symbolTile.frame.midY - titleHeight / 2
         title.frame = NSRect(x: titleX, y: titleY, width: titleWidth, height: titleHeight)
         contentView.addSubview(title)
     }
 
-    required init?(coder: NSCoder) { fatalError("Use init(title:symbol:destructive:)") }
+    required init?(coder: NSCoder) { fatalError("Use init(title:symbol:style:)") }
 
     var headingBottom: CGFloat { max(title.frame.maxY, symbolTile.frame.maxY) }
 
     static func textHeight(_ field: NSTextField, width: CGFloat) -> CGFloat {
         ceil(field.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height ?? 0)
+    }
+
+    func addMessage(_ message: NSTextField, action: DesignButton) {
+        let width = Self.contentWidth
+        let inset = Self.inset
+        message.alignment = .center
+        message.frame = NSRect(x: inset, y: headingBottom + DesignTokens.Space.sm, width: width,
+                               height: max(40, Self.textHeight(message, width: width)))
+        contentView.addSubview(message)
+        action.usesAlertShape = true
+        action.primary = true
+        action.font = .systemFont(ofSize: 14, weight: .semibold)
+        action.frame = NSRect(x: inset, y: message.frame.maxY + inset + DesignTokens.Space.xs,
+                              width: width, height: DesignTokens.Control.height)
+        contentView.addSubview(action)
+        frame.size.height = action.frame.maxY + inset
     }
 
     func addActions(cancel: DesignButton, confirm: DesignButton) {

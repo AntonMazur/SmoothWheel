@@ -33,10 +33,11 @@ struct SavedScrollPreset: Codable, Equatable, Identifiable {
 }
 
 enum SavedPresetError: Error, LocalizedError, Equatable {
-    case emptyName, longName, reservedName, duplicateName, capacity, invalidValues, notFound, unreadable, unsupportedVersion
+    case writeFailed, emptyName, longName, reservedName, duplicateName, capacity, invalidValues, notFound, unreadable, unsupportedVersion
 
     var errorDescription: String? {
         switch self {
+        case .writeFailed: return "Couldn’t save the preset. Your scrolling settings are unchanged."
         case .emptyName: return "Enter a preset name."
         case .longName: return "Use 40 characters or fewer."
         case .reservedName: return "Choose a name different from the built-in presets."

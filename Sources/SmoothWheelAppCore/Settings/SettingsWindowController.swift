@@ -19,16 +19,19 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var presetPanel: SettingsSurface?
     private let aura = NSImageView()
 
+    private let canPresentNotice: (NSWindow) -> Bool
     private let permissionGranted: () -> Bool
     private let resourceURL: (String) -> URL?
     private let allowsDecorativeBackground: () -> Bool
     init(coordinator: SettingsCoordinating, permissionGranted: @escaping () -> Bool = { AXIsProcessTrusted() },
+         canPresentNotice: @escaping (NSWindow) -> Bool = { $0.isKeyWindow && $0.occlusionState.contains(.visible) },
          resourceURL: @escaping (String) -> URL? = { Bundle.main.url(forResource: $0, withExtension: "png") },
          allowsDecorativeBackground: @escaping () -> Bool = {
              !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency && !NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
          }, reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }) {
         motion = SettingsMotion(reduceMotion: reduceMotion)
         self.permissionGranted = permissionGranted
+        self.canPresentNotice = canPresentNotice
         self.resourceURL = resourceURL
         self.allowsDecorativeBackground = allowsDecorativeBackground
         self.coordinator = coordinator
@@ -56,7 +59,35 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         finishMotion()
-        dismissPresetPresentation(animated: false)
+        dismissPresetPresentation(animated: false, checkNotice: false)
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) { presentNoticeIfNeeded() }
+    func windowDidChangeOcclusionState(_ notification: Notification) { presentNoticeIfNeeded() }
+    func windowDidEndSheet(_ notification: Notification) { presentNoticeIfNeeded() }
+
+    private func presentNoticeIfNeeded() {
+        guard selectedPage == 0, presetManager == nil, presetPresentation == nil,
+              let window, window.isVisible, window.attachedSheet == nil, canPresentNotice(window),
+              let result = coordinator.pendingPresetNotice else { return }
+        switch result {
+        case .failure(let error):
+            coordinator.acknowledgePresetNotice()
+            showPresetError(error)
+        case .success(let notice):
+            guard notice.matches(coordinator.presetSelection) else {
+                coordinator.acknowledgePresetNotice()
+                return
+            }
+            let alert = PresetNoticeController(notice: notice)
+            alert.onClose = { [weak self, weak alert] in
+                guard let self, let alert, self.presetPresentation === alert else { return }
+                self.dismissPresetPresentation()
+            }
+            presentPreset(alert)
+            window.makeFirstResponder(alert.confirm)
+            coordinator.acknowledgePresetNotice()
+        }
     }
 
     @objc private func displayOptionsChanged() {
@@ -129,7 +160,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let next = pages[index]
         let manager = managerScene
         let changing = manager != nil || previous !== next
-        dismissPresetPresentation(animated: !changing)
+        dismissPresetPresentation(animated: !changing, checkNotice: false)
         let sceneOpacity = manager == nil ? nil : restoreSettingsScene()
         navigation.selectedIndex = index
         selectedPage = index
@@ -155,8 +186,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
         if index == 1 { reloadExclusions(animated: false) }
         updateAccessibility()
+        presentNoticeIfNeeded()
     }
     func refresh() {
+        if let alert = presetPresentation as? PresetNoticeController, !alert.notice.matches(coordinator.presetSelection) {
+            dismissPresetPresentation()
+        }
         let trusted = permissionGranted()
         let animateSwitches = motion.allowsMotion(in: controls.activeSwitch) && !controls.activeSwitch.isHiddenOrHasHiddenAncestor
         controls.activeSwitch.setConfirmedState(coordinator.smoothingEnabled ? .on : .off, animated: animateSwitches)
@@ -183,7 +218,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
     @objc func showPresetLibrary() {
         let previous = managerScene
-        if previous != nil { dismissPresetPresentation(animated: false) }
+        if previous != nil { dismissPresetPresentation(animated: false, checkNotice: false) }
         let opacity = previous == nil ? nil : restoreSettingsScene()
         let library = makePresetLibrary()
         presentPreset(library, animate: previous == nil)
@@ -274,7 +309,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         presentPreset(editor)
         window?.makeFirstResponder(editor.nameField)
     }
-    func dismissPresetPresentation(restoring focus: NSView? = nil, animated: Bool = true) {
+    func dismissPresetPresentation(restoring focus: NSView? = nil, animated: Bool = true, checkNotice: Bool = true) {
         guard let overlay = releasePresetPresentation() else { return }
         controls.presetButton.clearPointerHover()
         presetManager?.setPanelPresented(false)
@@ -287,6 +322,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             window?.makeFirstResponder(controls.presetButton)
         }
         motion.retire(overlay, animated: animated) { overlay.removeFromSuperview() }
+        if checkNotice { presentNoticeIfNeeded() }
     }
 
     private func releasePresetPresentation() -> PresetOverlay? {
@@ -320,7 +356,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let wrapper = (panel.superview as? SettingsSurface) ?? SettingsSurface(frame: scene.bounds)
         let panelOpacity = motion.activate(wrapper)
         wrapper.autoresizingMask = [.width, .height]
-        overlay.dimOpacity = controller is PresetDeleteController ? 0.12 : 0.06
+        if controller is PresetNoticeController {
+            overlay.dimOpacity = scene.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 0.36 : 0.18
+        } else {
+            overlay.dimOpacity = controller is PresetDeleteController ? 0.12 : 0.06
+        }
         overlay.autoresizingMask = [.width, .height]
         overlay.onClose = { [weak controller] in controller?.cancelOperation(nil) }
         overlay.panel = panel
@@ -393,7 +433,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
     private func confirmPresetReset() {
         guard let window else { return }
-        dismissPresetPresentation()
+        dismissPresetPresentation(checkNotice: false)
         let alert = NSAlert(); alert.messageText = "Reset saved presets?"
         alert.informativeText = "This removes the unreadable saved collection. Your current scrolling settings and exclusions stay unchanged."
         alert.addButton(withTitle: "Reset saved presets"); alert.addButton(withTitle: "Cancel")
@@ -409,7 +449,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
     func showPresetError(_ error: Error) {
         guard let window else { return }
-        dismissPresetPresentation()
+        dismissPresetPresentation(checkNotice: false)
         let alert = NSAlert(); alert.messageText = "Couldn’t change presets"
         alert.informativeText = error.localizedDescription; alert.addButton(withTitle: "OK")
         alert.beginSheetModal(for: window)

@@ -100,6 +100,54 @@ struct SettingsSnapshotTests {
             }
         }
         try savedPresetWindowSnapshots()
+        try previousPresetSnapshots()
+        try verifyPresetNoticeDismissal()
+    }
+}
+
+@MainActor private func previousPresetSnapshots() throws {
+    for dark in [false, true] {
+        for full in [false, true] {
+            let (suite, defaults) = try presetDefaults()
+            defer { defaults.removePersistentDomain(forName: suite) }
+            defaults.set(1.0, forKey: "speed")
+            defaults.set(0.45, forKey: "smoothing")
+            if full {
+                let store = SavedPresetStore(defaults: defaults)
+                for index in 1...SavedPresetStore.capacity {
+                    try store.save(name: "Preset \(index)", configuration: .init(speed: 2, smoothing: 0.5, reversed: false))
+                }
+                try store.select(nil)
+            }
+            let engine = ScrollEngine(targets: ReplayTarget(), uptime: { 1 }, postEvent: { _ in })
+            engine.enabled = true
+            let app = AppDelegate(engine: engine, defaults: defaults)
+            app.loadSettings()
+            let controller = SettingsWindowController(coordinator: app, permissionGranted: { true },
+                canPresentNotice: { _ in true }, resourceURL: { repositoryRoot.appendingPathComponent("Resources/\($0).png") },
+                allowsDecorativeBackground: { true }, reduceMotion: { true })
+            app.settings = controller
+            let window = try #require(controller.window)
+            defer { window.close(); engine.stop() }
+            let mode = dark ? "dark" : "light"
+            let appearance = try #require(NSAppearance(named: dark ? .darkAqua : .aqua))
+            window.appearance = appearance
+            controller.synchronizeControls()
+            window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
+            window.orderBack(nil)
+            controller.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+            let alert = try #require(controller.presetPresentation as? PresetNoticeController)
+            #expect(alert.confirm.frame.size == NSSize(width: 272, height: 44))
+            try capturePresetWindow(window, appearance: appearance, name: "previous-\(full ? "full" : "alert")-\(mode)")
+            alert.confirm.performClick(nil)
+            #expect(controller.presetPresentation == nil)
+            if !full {
+                controller.showPresetLibrary()
+                let picker = try #require(controller.presetPresentation as? PresetLibraryController)
+                #expect(picker.rows.filter(\.checked).map(\.title) == ["Previous Balanced"])
+                try capturePresetWindow(window, appearance: appearance, name: "previous-picker-\(mode)")
+            }
+        }
     }
 }
 

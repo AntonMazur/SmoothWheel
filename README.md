@@ -84,6 +84,8 @@ Try a longer glide for reading and a quicker stop for spreadsheets. Choose **Pre
 
 If you see **Modified**, select the preset again to restore it or choose **Save** to keep the changes under a new name. **Manage presets** lets you rename or delete saved presets. You can save up to 50 on your Mac, each with a unique name of 1–40 characters. Resetting scrolling settings keeps your library.
 
+If your saved speed and smoothing exactly match a built-in preset from before 0.5.1, SmoothWheel keeps that setup as **Previous Balanced**, **Previous Precise** or **Previous Relaxed**. A one-time message in Settings tells you the name. Try the updated built-in and select the saved preset to switch back. An active named preset stays selected. If your library has no room for a new entry, your current values stay under **Custom**.
+
 ### Choose a preset for one app
 
 Bring the app to the front, click the SmoothWheel menu bar icon and open the submenu named after the app. Choose a built-in or saved preset, **Native Scrolling** to bypass SmoothWheel, or **Use Global Settings** to remove the rule. The separate **Presets** menu still changes the global setting.

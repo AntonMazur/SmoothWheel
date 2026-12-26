@@ -51,7 +51,7 @@ struct SettingsContractTests {
         let app = AppDelegate(engine: engine, defaults: defaults)
         defaults.writes = []
         app.loadSettings()
-        #expect(defaults.writes.isEmpty)
+        #expect(defaults.writes == [PreviousPresetMigration.key])
         #expect(engine.speed == 3 && engine.smoothing == 0 && engine.reversed)
         #expect(engine.excluded == ["a", "z"])
         let keys = ["speed", "smoothing", "reversed", "excluded"]
