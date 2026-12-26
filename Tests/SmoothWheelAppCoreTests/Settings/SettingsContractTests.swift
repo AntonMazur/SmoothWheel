@@ -18,6 +18,26 @@ private final class RecordingDefaults: UserDefaults {
 }
 
 struct SettingsContractTests {
+    @Test @MainActor func storedSpeedsSurviveNewDefaults() throws {
+        let suite = "local.smoothwheel.settings.tests.\(UUID())"
+        let defaults = try #require(RecordingDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let engine = ScrollEngine(targets: ReplayTarget(), uptime: { 1 }, postEvent: { _ in })
+        defer { engine.stop() }
+        let settings = SettingsCommands(engine: engine, defaults: defaults)
+        settings.loadSettings()
+        #expect(engine.speed == 1.3 && settings.presetSelection.builtIn == .balanced)
+        for (speed, smoothing) in [(0.8, 0.15), (1.0, 0.45), (1.2, 0.8), (1.72, 0.5)] {
+            defaults.set(speed, forKey: "speed")
+            defaults.set(smoothing, forKey: "smoothing")
+            defaults.writes = []
+            settings.loadSettings()
+            #expect(defaults.writes.isEmpty)
+            #expect(engine.speed == speed && engine.smoothing == smoothing)
+            #expect(settings.presetSelection.builtIn == nil)
+        }
+    }
+
     @Test @MainActor func scalarWritesAndPresetReapplication() throws {
         let suite = "local.smoothwheel.settings.tests.\(UUID())"
         let defaults = try #require(RecordingDefaults(suiteName: suite))
