@@ -256,3 +256,31 @@ func fasterBaselineScalesEverySpeedProportionally(speed: Double) throws {
     let latency = try #require(stream.reversalLatency)
     #expect(abs(latency - 0.009) < 0.000001)
 }
+
+@Test func shortStepSmoothingKeepsAxisCadenceIndependent() throws {
+    let vertical = try wheel(y: 1)
+    vertical.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: 1)
+    let horizontal = try wheel(y: 0, x: 1)
+    horizontal.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: 1)
+    let mixed = ScrollEventStream()
+    let control = ScrollEventStream()
+    var totalX = 0, totalY = 0
+    for tick in 0..<60 {
+        let time = Double(tick) / 120
+        if tick == 0 || tick == 12 {
+            #expect(control.acceptEligibleWheel(vertical, modifiers: [], at: time))
+            #expect(mixed.acceptEligibleWheel(vertical, modifiers: [], at: time))
+        }
+        if tick == 9 || tick == 18 {
+            #expect(mixed.acceptEligibleWheel(horizontal, modifiers: [], at: time))
+        }
+        let frame = mixed.nextFrame(seconds: 1 / 120, at: time)
+        let reference = control.nextFrame(seconds: 1 / 120, at: time)
+        let y = frame?.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) ?? 0
+        #expect(y == (reference?.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) ?? 0))
+        totalX += Int(frame?.getIntegerValueField(.scrollWheelEventPointDeltaAxis2) ?? 0)
+        totalY += Int(y)
+    }
+    #expect(totalX == 6 && totalY == 6)
+    #expect(!mixed.hasPendingFrames)
+}
