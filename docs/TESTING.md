@@ -91,10 +91,10 @@ Use a clean checkout on macOS 26. Run `python3 scripts/tests/test_automation.py`
 
 Every pull request runs the full macOS job. On pushes to main or develop, only changes confined to README.md, CONTRIBUTING.md and Markdown under docs/ take the diff and local-link path. The link check covers inline relative Markdown links, excluding anchors. Unknown paths trigger all checks. Superseded PR jobs cancel. The job keeps test evidence for 14 days. Both protected branches require the `macos` check. See the [delivery sequence](IMPLEMENTATION.md#default-sequence) for agent reviews.
 
-The three asynchronous resolver tests run together in a dedicated process to keep synchronous AppKit work off their main run loop. Their profiles join the coverage merge and their report contributes to the functional count. The old and new targets overlap in the stale-result test, so pointer containment alone cannot pass it. For repeated focused checks use the following command after a full build.
+The three asynchronous resolver tests and the blocked-lookup coordinator replay run together in a dedicated process to keep synchronous AppKit work off their main run loop. Their profiles join the coverage merge and their report contributes to the functional count. The old and new targets overlap in the stale-result test, so pointer containment alone cannot pass it. For repeated focused checks use the following command after a full build.
 
 ```sh
-swift test --disable-sandbox --build-system native --manifest-cache local --scratch-path .build-coverage --enable-code-coverage --skip-build --filter 'slowLookupDoesNotBlock|displayFramesContinue|resolverKeepsValid'
+swift test --disable-sandbox --build-system native --manifest-cache local --scratch-path .build-coverage --enable-code-coverage --skip-build --filter 'slowLookupDoesNotBlock|displayFramesContinue|resolverKeepsValid|productionCoordinatorKeepsEmittingDuringBlockedTargetLookup'
 ```
 
 For a new change run `./scripts/plan.sh scroll-fix` and then `./scripts/plan.sh --check docs/plans/YYYY-MM-DD-scroll-fix.md` with the created filename. The validator checks required sections and nonempty criteria fields. Record actual approval separately. Use the PR template to summarize the decision, evidence and remaining work.

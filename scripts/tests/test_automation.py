@@ -116,7 +116,8 @@ class AutomationTests(unittest.TestCase):
                 p = Path(name)
                 p.parent.mkdir(parents=True, exist_ok=True)
                 if p.suffix == '.xml':
-                    names = ('displayFramesContinue', 'slowLookupDoesNotBlock', 'resolverKeepsValid')
+                    names = ('displayFramesContinue', 'slowLookupDoesNotBlock', 'resolverKeepsValid',
+                             'productionCoordinatorKeepsEmittingDuringBlockedTargetLookup')
                     p.write_text('<testsuite>' + ''.join(f'<testcase name="{n}"/>' for n in names) + '</testsuite>')
                 else:
                     p.write_text('{"secret":"PRIVATE"}')
@@ -223,6 +224,18 @@ class AutomationTests(unittest.TestCase):
             })
         self.assertEqual(results, dict(tests='failed', missing='failed', build='passed'))
         self.assertFalse(stale.exists())
+
+    def test_routing_report_requires_blocked_coordinator_lookup(self):
+        xml = self.root / 'routing-swift-testing.xml'
+        suite = ET.Element('testsuite')
+        for name in ('displayFramesContinue', 'slowLookupDoesNotBlock', 'resolverKeepsValid'):
+            ET.SubElement(suite, 'testcase', name=name)
+        ET.ElementTree(suite).write(xml)
+        with self.assertRaisesRegex(ValueError, 'Missing resolver tests'):
+            ci.evidence([xml])
+        ET.SubElement(suite, 'testcase', name='productionCoordinatorKeepsEmittingDuringBlockedTargetLookup()')
+        ET.ElementTree(suite).write(xml)
+        ci.evidence([xml])
 
     def test_empty_suite(self):
         xml = self.root / 'routing-swift-testing.xml'

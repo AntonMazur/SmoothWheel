@@ -31,7 +31,7 @@ PY
 result=0
 # Main-actor AppKit tests can monopolize the run loop past the resolver deadline.
 # Keep the production display clock and lookup deadlines in their own process.
-routing='displayFramesContinueWhileTargetProcessIsUnresponsive|slowLookupDoesNotBlockInputAndStaleResultsCannotWin|resolverKeepsValidSnapshotAcrossTransientFailuresAndStopsCleanly'
+routing='displayFramesContinueWhileTargetProcessIsUnresponsive|slowLookupDoesNotBlockInputAndStaleResultsCannotWin|resolverKeepsValidSnapshotAcrossTransientFailuresAndStopsCleanly|productionCoordinatorKeepsEmittingDuringBlockedTargetLookup'
 functional=("$@")
 if (( $# == 0 )); then
     functional=(--skip "$routing")

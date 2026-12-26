@@ -59,7 +59,8 @@ def evidence(paths):
                 raise ValueError(f'No passing suite: {name}')
             if path.name.startswith('routing-') and not all(
                     any(case.get('name', '').startswith(prefix) for case in cases)
-                    for prefix in ('displayFramesContinue', 'slowLookupDoesNotBlock', 'resolverKeepsValid')):
+                    for prefix in ('displayFramesContinue', 'slowLookupDoesNotBlock', 'resolverKeepsValid',
+                                   'productionCoordinatorKeepsEmittingDuringBlockedTargetLookup')):
                 raise ValueError('Missing resolver tests')
 
 
