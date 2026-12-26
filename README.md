@@ -54,7 +54,9 @@ Close the settings window when you’re done. SmoothWheel stays in the menu bar.
 
 ## Make the wheel feel right
 
-If one click takes you too far, lower **Speed**. If the page keeps moving too long after you stop, lower **Smoothing**. You can also reverse the wheel direction without changing your trackpad.
+In [0.5.1](CHANGELOG.md#051--2026-12-26), slow wheel steps feel more even. **Precise** now uses 1.0× speed, **Balanced** 1.3× and **Relaxed** 1.6×. Your saved settings stay the same. Select a built-in preset again to use its new speed.
+
+If one click takes you too far, lower **Scroll speed**. If the page keeps moving too long after you stop, lower **Smoothing**. You can also reverse the wheel direction without changing your trackpad.
 
 <table>
   <tr>
@@ -88,7 +90,7 @@ If you see **Modified**, select the preset again to restore it or choose **Save*
 • One app · Add it to **App exclusions**.<br />
 • All apps · Choose **Pause Smoothing** or press **Control–Option–Command–S**. Repeat to resume.
 
-[What’s new in 0.5.0](https://smoothwheel.app/whats-new/) · [Installation, updates and removal](docs/INSTALL.md)
+[Version history](https://smoothwheel.app/whats-new/) · [Installation, updates and removal](docs/INSTALL.md)
 
 ## Compatibility and known limitations
 

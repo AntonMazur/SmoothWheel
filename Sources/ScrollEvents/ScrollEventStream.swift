@@ -92,7 +92,8 @@ public final class ScrollEventStream {
         if x != 0, horizontal.remaining != 0, horizontal.remaining.sign != (x * scale).sign {
             horizontalReversal = time
         }
-        vertical.add(y * scale); horizontal.add(x * scale)
+        vertical.add(y * scale, at: time)
+        horizontal.add(x * scale, at: time)
         return true
     }
 

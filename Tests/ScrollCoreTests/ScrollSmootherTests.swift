@@ -316,3 +316,77 @@ func slowBurstKeepsFractionalCredit(hz: Int) {
     }
     #expect(total == 30)
 }
+
+@Test func shortStepSmoothingPreservesOnsetAndChangesLanding() {
+    func ticks(_ distance: Double, _ smoothing: Double) -> [Int] {
+        var smoother = ScrollSmoother()
+        smoother.add(distance)
+        return (1...20).filter { _ in smoother.step(seconds: 1 / 120, smoothing: smoothing) != 0 }
+    }
+    for distance in [3.0, 6.0] {
+        let low = ticks(distance, 0.15)
+        let high = ticks(distance, 0.8)
+        #expect(low.count == Int(distance) && high.count == Int(distance))
+        #expect((high.last ?? 0) > (low.last ?? 0))
+        #expect((high.first ?? 100) <= 3)
+        #expect((high.last ?? 100) <= 14)
+    }
+}
+
+@Test func shortStepSmoothingResetsCadenceAtBurstBoundaries() {
+    func packets(at time: Double, reverse: Bool = false, cancel: Bool = false) -> [Int32] {
+        var axis = ScrollSmoother()
+        axis.add(3, at: 0)
+        for _ in 0..<12 { _ = axis.step(seconds: 1 / 120, smoothing: 0.45) }
+        if cancel { axis.reset() }
+        axis.add(0, at: 0.090)
+        axis.add(reverse ? -3 : 3, at: time)
+        return (0..<15).map { _ in axis.step(seconds: 1 / 120, smoothing: 0.45) }
+    }
+    let fresh = packets(at: 0.100, cancel: true)
+    #expect(packets(at: 0.100) != fresh)
+    #expect(packets(at: 0.179) != fresh)
+    #expect(packets(at: ScrollSmoother.burstGap) == fresh)
+    #expect(packets(at: 0.100, reverse: true) == fresh.map { -$0 })
+    #expect(packets(at: 0) == fresh)
+}
+
+@Test func shortStepSmoothingKeepsTheSameRateAtThePacingLimit() {
+    // Six points every 50 ms equals 120 points/s. At a nonzero uptime,
+    // the differences between adjacent timestamps can straddle 50 ms.
+    var axis = ScrollSmoother()
+    var total = 0
+    for notch in 0..<12 {
+        axis.add(6, at: 10_000 + Double(notch) * 0.05)
+        for _ in 0..<6 {
+            let emitted = axis.step(seconds: 1 / 120, smoothing: 0.45)
+            if notch >= 2 { #expect(emitted == 1) }
+            total += Int(emitted)
+        }
+    }
+    for _ in 0..<20 { total += Int(axis.step(seconds: 1 / 120, smoothing: 0.45)) }
+    #expect(total == 72)
+    #expect(!axis.needsFrame)
+}
+
+@Test(arguments: [-3.9, 3.9])
+func timedRefillPreservesFractionalMotionAcrossClockPause(distance: Double) {
+    var axis = ScrollSmoother()
+    axis.add(distance, at: 0)
+    var total = 0
+    for _ in 0..<10 { total += Int(axis.step(seconds: 1 / 120, smoothing: 0.45)) }
+    #expect(axis.needsFrame)
+    total += Int(axis.step(seconds: 1 / 120, smoothing: 0.45))
+    #expect(!axis.needsFrame && axis.remaining != 0)
+    var paused = axis
+    paused.advanceIdle(seconds: 1 / 120, smoothing: 0.45)
+    #expect(axis.step(seconds: 1 / 120, smoothing: 0.45) == 0)
+    axis.add(distance, at: 0.1)
+    paused.add(distance, at: 0.1)
+    for _ in 0..<16 {
+        let points = axis.step(seconds: 1 / 120, smoothing: 0.45)
+        #expect(paused.step(seconds: 1 / 120, smoothing: 0.45) == points)
+        total += Int(points)
+    }
+    #expect(total == Int((distance * 2).rounded()))
+}
