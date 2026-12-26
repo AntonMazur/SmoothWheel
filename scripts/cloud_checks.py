@@ -9,8 +9,9 @@ import tempfile
 
 import ci
 import dev
+import pr_metadata
+from pr_metadata import REPO
 
-REPO = 'AntonMazur/SmoothWheel'
 REPO_ID = 1458257768
 BASE = 'develop'
 WORKFLOW = '.github/workflows/ci.yml'
@@ -33,6 +34,11 @@ def task(name):
     require(re.fullmatch(r'(feature|fix|ci|performance)/[a-z0-9]+(-[a-z0-9]+)*', name),
             'Expected feature/, fix/, ci/ or performance/ and a lowercase slug')
     return name
+
+
+def pr_label(branch, base, head):
+    paths = dev.git('diff', '--no-renames', '--name-only', '-z', base, head).rstrip('\0')
+    return pr_metadata.category(branch, BASE, paths.split('\0') if paths else [])
 
 
 def validate_pr(pr, number, branch, head, base):
@@ -158,6 +164,9 @@ def verify(number, records=None, download_again=False):
     require(latest['merge_commit_sha'] == pr['merge_commit_sha'] and
             (latest_run['id'], latest_run['run_attempt']) == (run['id'], run['run_attempt']),
             'PR or run changed during verification')
+    if records is not None:
+        label = pr_label(latest['head']['ref'], latest['base']['sha'], latest['head']['sha'])
+        pr_metadata.validate_saved(latest, label)
     result.update(pr=number, head=pr['head']['sha'], base=pr['base']['sha'], url=run['html_url'],
                   reviews='passed' if records is not None else 'pending')
     return result
