@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.1 — 2026-12-26
+
+- **Smoother slow scrolling.** SmoothWheel spreads small movements across the time between wheel steps to reduce pauses. Short scrolls can start sooner and finish more evenly.
+- **More travel per wheel step.** Precise now uses 1.0× speed, Balanced 1.3× and Relaxed 1.6×. Their smoothing levels stay at 15%, 45% and 80%. Fresh installs and Reset use Balanced.
+- **Repeated steps keep their distance.** SmoothWheel carries fractional pixels between nearby wheel steps so rounding each step separately no longer changes the total distance.
+- **Direction changes use the correct timing.** Reversing one axis leaves the other axis moving as before. After a delayed frame, SmoothWheel recovers lost time gradually.
+
+### Installing or updating
+
+Your current speed and smoothing stay as saved. If a previous built-in setting appears as Custom, select the preset again to use its new speed. Named presets keep their names and values.
+
+For Apple Silicon Macs running macOS 13 or later. The app is ad-hoc signed and is not notarized. Your presets and preferences stay on your Mac. If smoothing stays off after an update, quit SmoothWheel, remove its old entry under System Settings → Privacy & Security → Accessibility, add SmoothWheel from Applications and reopen it.
+
+[Installation guide](docs/INSTALL.md) · [Known limitations](docs/COMPATIBILITY.md)
+
 ## 0.5.0 — 2026-12-23
 
 - **Start quietly.** After Accessibility setup, SmoothWheel opens in the menu bar with smoothing enabled and your settings restored. Turn on Launch at Login to start automatically when you sign in.
