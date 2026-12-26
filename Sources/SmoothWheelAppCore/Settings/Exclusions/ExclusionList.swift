@@ -3,7 +3,6 @@ import AppKit
 @MainActor final class ExclusionList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private static let viewportHeight: CGFloat = 280
     let scrollView = NSScrollView()
-    private var initialRows: [ExclusionRow] = []
     private let table = NSTableView()
     private let placeholder = SettingsLayout.stack([
         SettingsLayout.text("No apps added.", weight: .semibold),
@@ -37,11 +36,12 @@ import AppKit
         scrollView.documentView = table
     }
 
-    // Build at most one viewport of unbound controls with the other settings
-    // controls. NSTableView owns all subsequent reuse, including during scrolling.
-    func prepareControls(ruleCount: Int) {
+    func prepareFirstViewport() {
+        // AppKit normally defers hidden rows until the tab becomes visible.
         let capacity = Int(ceil(Self.viewportHeight / (ExclusionRow.height + ExclusionRow.spacing)))
-        initialRows = (0..<min(ruleCount, capacity)).map { _ in ExclusionRow() }
+        for index in ids.indices.prefix(capacity) {
+            _ = table.rowView(atRow: index, makeIfNecessary: true)
+        }
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { ids.count }
@@ -56,7 +56,7 @@ import AppKit
         guard let key = tableColumn?.identifier else { return nil }
         let cell = table.makeView(withIdentifier: key, owner: self) ?? NSView(frame: table.frameOfCell(atColumn: 0, row: index))
         cell.identifier = key
-        let row = cell.subviews.first as? ExclusionRow ?? initialRows.popLast() ?? ExclusionRow()
+        let row = cell.subviews.first as? ExclusionRow ?? ExclusionRow()
         if row.superview == nil {
             cell.addSubview(row)
         }

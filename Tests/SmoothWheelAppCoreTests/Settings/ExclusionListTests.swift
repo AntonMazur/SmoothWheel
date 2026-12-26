@@ -14,19 +14,29 @@ import Testing
     app.settings = settings
     let window = try #require(settings.window)
     let root = try #require(window.contentView)
-    window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
-    window.orderBack(nil)
-    defer { window.close(); engine.stop() }
-    settings.select(1)
-    root.layoutSubtreeIfNeeded()
-
     func rows(_ view: NSView) -> [ExclusionRow] {
         if let row = view as? ExclusionRow { return [row] }
         return view.subviews.flatMap(rows)
     }
+    window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
+    defer { window.close(); engine.stop() }
+    #expect(rows(root).isEmpty)
+    window.orderBack(nil)
+    root.layoutSubtreeIfNeeded()
+    let prepared = rows(root)
+    #expect(prepared.count == 6)
+    #expect(prepared.allSatisfy { !$0.acceptsSettingsInput })
+    let before = try #require(prepared.first { $0.id == ids[0] })
+    before.picker.onSelect?(.builtIn(.relaxed))
+    #expect(engine.excluded == Set(ids))
+    try app.setAppChoice(.builtIn(.precise), for: ids[0])
+    settings.select(1)
+    root.layoutSubtreeIfNeeded()
     let initial = rows(root)
     let first = try #require(initial.first { $0.id == ids[0] })
     let table = try #require(first.enclosingScrollView?.documentView as? NSTableView)
+    #expect(first.picker.title == "Precise")
+    try app.setAppChoice(.native, for: ids[0])
     #expect(table.numberOfRows == 150)
     #expect(initial.count <= 7)
     let documentHeight: CGFloat = 149 * 52 + 38

@@ -46,6 +46,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.center()
         super.init(window: window)
         window.delegate = self
+        // Prepare only the first viewport with the window. The controller also
+        // exists during menu-only sessions, where no list work is needed.
+        window.onFirstShow = { [weak self] in
+            guard let self, self.selectedPage != 1 else { return }
+            self.loadAppRules(animated: false)
+            self.controls.exclusions.prepareFirstViewport()
+        }
         window.onTab = { [weak self] view, backwards in
             guard let self, self.selectedPage == 1, self.presetPresentation == nil else { return false }
             return self.controls.exclusions.moveFocus(from: view, backwards: backwards, add: self.controls.addApp)
@@ -113,7 +120,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         pages = controls.build(configuration: coordinator.configuration, actions: coordinator, target: self,
                                change: #selector(changeSettings), showLibrary: #selector(showPresetLibrary),
                                addExclusion: #selector(addExclusion))
-        controls.exclusions.prepareControls(ruleCount: coordinator.appChoices.count)
         for page in pages {
             SettingsLayout.pin(page, to: content)
             page.isHidden = true
@@ -461,6 +467,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func reloadExclusions(animated: Bool = true) {
         guard selectedPage == 1 else { return }
+        loadAppRules(animated: animated)
+    }
+
+    private func loadAppRules(animated: Bool) {
         let choices = coordinator.appChoices
         let presets = coordinator.presetSelection.presets
         let editable = !coordinator.assignmentsUnreadable

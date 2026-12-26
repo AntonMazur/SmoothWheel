@@ -3,6 +3,15 @@ import AppKit
 /// Track keyboard navigation separately from edits in the shared AppKit field editor.
 final class SettingsWindow: NSWindow {
     private(set) var showsPresetKeyboardFocus = false
+    var onFirstShow: (() -> Void)?
+
+    override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
+        super.order(place, relativeTo: otherWin)
+        guard place != .out, let prepare = onFirstShow else { return }
+        onFirstShow = nil
+        prepare()
+    }
+
     var onTab: ((NSView, Bool) -> Bool)?
 
     private var isEditingTextField: Bool {
