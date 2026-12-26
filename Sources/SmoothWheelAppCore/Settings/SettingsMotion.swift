@@ -32,7 +32,7 @@ extension NSView {
 }
 
 /// AppKit presentation effects. Views always hold their final geometry and input state.
-final class SettingsMotion {
+@MainActor final class SettingsMotion {
     enum Surface: Hashable { case presentation, list }
     private final class Exit {
         let view: SettingsSurface
@@ -189,12 +189,14 @@ final class SettingsMotion {
                   forKey: Self.positionKey)
     }
 
+    static func clearEffects(_ row: NSView) {
+        row.layer?.removeAnimation(forKey: opacityKey)
+        row.layer?.removeAnimation(forKey: positionKey)
+    }
+
     func finish() {
         for surface in Array(outgoing.keys) { discard(surface) }
-        for view in animated.allObjects {
-            view.layer?.removeAnimation(forKey: Self.opacityKey)
-            view.layer?.removeAnimation(forKey: Self.positionKey)
-        }
+        for view in animated.allObjects { Self.clearEffects(view) }
         animated.removeAllObjects()
     }
 
@@ -225,7 +227,7 @@ final class SettingsMotion {
 }
 
 /// Keep the first surviving visible row at its previous position after a list edit.
-struct SettingsListAnchor {
+@MainActor struct SettingsListAnchor {
     let row: NSView
     let offset: CGFloat
 

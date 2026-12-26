@@ -46,6 +46,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.center()
         super.init(window: window)
         window.delegate = self
+        window.onTab = { [weak self] view, backwards in
+            guard let self, self.selectedPage == 1, self.presetPresentation == nil else { return false }
+            return self.controls.exclusions.moveFocus(from: view, backwards: backwards, add: self.controls.addApp)
+        }
         content.onAppearanceChange = { [weak self] in self?.finishMotion() }
         build()
         window.setContentSize(NSSize(width: 560, height: 660))
@@ -109,6 +113,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         pages = controls.build(configuration: coordinator.configuration, actions: coordinator, target: self,
                                change: #selector(changeSettings), showLibrary: #selector(showPresetLibrary),
                                addExclusion: #selector(addExclusion))
+        controls.exclusions.prepareControls(ruleCount: coordinator.appChoices.count)
         for page in pages {
             SettingsLayout.pin(page, to: content)
             page.isHidden = true
@@ -468,8 +473,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             controls.appHint.stringValue = "Choose a preset or keep an app’s native scrolling."
         }
         controls.exclusions.reload(choices: choices, presets: presets, editable: editable,
-                                   animated: animated, motion: motion, target: self,
-                                   action: #selector(removeExclusion(_:))) { [weak self] id, choice in
+                                   animated: animated, motion: motion) { [weak self] id, choice in
             self?.changeAppChoice(id, choice)
         }
     }
@@ -477,14 +481,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private func changeAppChoice(_ id: String, _ choice: AppScrollChoice) {
         do {
             try coordinator.setAppChoice(choice, for: id)
-            let focus = controls.exclusions.pickers[id] ?? controls.addApp
+            let focus = controls.exclusions.revealPicker(for: id) ?? controls.addApp
             focus.scrollToVisible(focus.bounds)
             window?.makeFirstResponder(focus)
         } catch { showPresetError(error) }
-    }
-
-    @objc private func removeExclusion(_ sender: NSButton) {
-        guard let id = controls.exclusions.identifier(for: sender) else { return }
-        changeAppChoice(id, .global)
     }
 }

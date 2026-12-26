@@ -3,6 +3,7 @@ import AppKit
 /// Track keyboard navigation separately from edits in the shared AppKit field editor.
 final class SettingsWindow: NSWindow {
     private(set) var showsPresetKeyboardFocus = false
+    var onTab: ((NSView, Bool) -> Bool)?
 
     private var isEditingTextField: Bool {
         (firstResponder as? NSTextView)?.isFieldEditor == true
@@ -14,6 +15,9 @@ final class SettingsWindow: NSWindow {
             // Tab moves out of the field; Escape restores focus to the invoking control.
             let leavesEditor = event.keyCode == 48 || event.keyCode == 53
             setPresetKeyboardFocus(!isEditingTextField || leavesEditor)
+            if event.keyCode == 48, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+               let view = firstResponder as? NSView,
+               onTab?(view, event.modifierFlags.contains(.shift)) == true { return }
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             setPresetKeyboardFocus(false)
         default:
