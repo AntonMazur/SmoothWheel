@@ -34,7 +34,9 @@ result=0
 routing='displayFramesContinueWhileTargetProcessIsUnresponsive|slowLookupDoesNotBlockInputAndStaleResultsCannotWin|resolverKeepsValidSnapshotAcrossTransientFailuresAndStopsCleanly|productionCoordinatorKeepsEmittingDuringBlockedTargetLookup'
 functional=("$@")
 if (( $# == 0 )); then
-    functional=(--skip "$routing")
+    # Concurrent AppKit tests can exit the Swift 6 runner before it writes the
+    # complete JUnit report. Serialize this group only, leaving routing concurrent.
+    functional=(--no-parallel --skip "$routing")
 fi
 # Native drawing and sheet actions run separately so AppKit cannot delay
 # the functional suite's clock, resolver, or diagnostics tests.
