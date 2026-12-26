@@ -187,7 +187,12 @@ private final class TestShortcut: SmoothingShortcut {
     try app.setAppChoice(.saved(long.id), for: longID)
     root.layoutSubtreeIfNeeded()
     let longPicker = try #require(buttons(root).compactMap { $0 as? AppChoiceButton }.first)
-    #expect(longPicker.toolTip == longName && longPicker.frame.width == 168)
+    #expect(longPicker.toolTip == longName)
+    // Auto Layout constrains the alignment rectangle. A Retina button frame includes a half-point inset.
+    #expect(longPicker.alignmentRect(forFrame: longPicker.frame).width == 168)
+    #expect(!longPicker.isHiddenOrHasHiddenAncestor)
+    let longRemove = try #require(buttons(root).first { $0.title == "Remove" && $0.identifier?.rawValue == longID })
+    #expect(longPicker.frame.maxX < longRemove.frame.minX)
     let confirmation = PresetDeleteController(name: longName, affectedApps: 1)
     #expect(confirmation.question.contains("1 app will use global settings."))
     #expect(confirmation.view.bounds.contains(confirmation.delete.frame))
