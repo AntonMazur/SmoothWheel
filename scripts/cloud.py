@@ -12,6 +12,7 @@ import cloud_checks as checks
 from cloud_checks import BASE, REPO, api, gh, require, task
 from dev import git, write
 import plan
+import pr_metadata
 
 
 def preflight():
@@ -62,24 +63,40 @@ def draft(title, body):
     base = preflight()
     head = git('rev-parse', 'HEAD')
     require(base != head and git('merge-base', base, head) == base, 'Update from develop first')
+    label = checks.pr_label(branch, base, head)
+    text = body.read_text().strip()
+    pr_metadata.validate_body(text, label)
+    require(gh('api', 'user', '--jq', '.login') == pr_metadata.OWNER,
+            f'Sign in as {pr_metadata.OWNER} to author this PR')
     portable(base)
     require(not git('status', '--porcelain') and git('rev-parse', 'HEAD') == head, 'Dirty checkout')
     pulls = api(f'pulls?state=open&head=AntonMazur:{branch}')
     if pulls:
-        require(len(pulls) == 1 and pulls[0]['base']['ref'] == BASE and
+        require(len(pulls) == 1 and pulls[0]['user']['login'] == pr_metadata.OWNER and
+                pulls[0]['base']['ref'] == BASE and
                 pulls[0]['head']['repo']['id'] == checks.REPO_ID and not pulls[0].get('auto_merge'),
-                'Unexpected PR target or auto-merge')
+                'Unexpected author, PR target or auto-merge')
         if not pulls[0]['draft']:
             gh('pr', 'ready', pulls[0]['number'], '--undo', '--repo', REPO)
     if not pulls or pulls[0]['head']['sha'] != head:
         git('push', '--no-follow-tags', 'origin', f'{head}:refs/heads/{branch}')
     if pulls:
-        print(pulls[0]['html_url'])
+        pr = pulls[0]
+        gh('api', f"repos/{REPO}/pulls/{pr['number']}", '--method', 'PATCH',
+           '-f', 'title=' + title, '-f', 'body=' + text)
     else:
         created = gh('api', f'repos/{REPO}/pulls', '--method', 'POST', '-f', 'base=' + BASE,
                      '-f', 'head=' + branch, '-F', 'draft=true', '-f', 'title=' + title,
-                     '-F', 'body=@' + str(body))
-        print(json.loads(created)['html_url'])
+                     '-f', 'body=' + text)
+        pr = json.loads(created)
+    pr_metadata.apply_metadata(pr, label, gh)
+    saved = api(f"pulls/{pr['number']}")
+    require(saved['state'] == 'open' and saved['draft'] and saved['head']['sha'] == head and
+            saved['base']['ref'] == BASE and saved['base']['sha'] == base and
+            (saved['body'] or '').replace('\r\n', '\n').strip() == text and saved['title'] == title,
+            'Draft revision, target or content changed. Check the PR before continuing')
+    pr_metadata.validate_saved(saved, label)
+    print(saved['html_url'])
 
 
 def main():
