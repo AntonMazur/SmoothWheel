@@ -1,56 +1,25 @@
-<!-- Remove instructions before submitting. Use "N/A" with a reason for irrelevant fields.
-     Keep private plans, raw logs, local paths and user data out of the PR. -->
+<!-- Use bug for a fix or enhancement for other changes. For docs or releases use
+     the corresponding file under .github/PULL_REQUEST_TEMPLATE/. Replace prompts
+     with public evidence. Keep local paths, private plans and raw logs out. -->
 ## Change and scope
 
-- Problem and user impact
-- What changed and what stays the same
-- Related issue and reviewed proposal revision, or reason this is a small correction
+<!-- Describe the problem, impact, cause, fix and preserved behavior. Link the issue
+     and identify the approved proposal revision or reason for a small correction. -->
 
 ## Verification
 
-<!-- Run python3 scripts/dev.py verify on the committed change. Copy reviewed figures
-     from artifacts/review/report.md. Link the GitHub Actions run when available. -->
-- Tested commit and CI run
-- macOS, architecture, Xcode and workload
-- Failed, skipped or pending checks and their impact
+<!-- Give head and base SHAs, environment, workload, regression before and after,
+     target, tolerance and observed result. Cover failure cases and remaining gaps.
+     Include relevant coverage, snapshots and worst pixel error, optimized p95
+     with sample counts, frame intervals and hardware checks. Explain omissions.
+     Link macOS CI and its tested merge SHA once available. -->
 
-| Scenario | Before | Target and tolerance | Observed | Evidence |
-| --- | --- | --- | --- | --- |
-| Intended behavior | | | | |
-| Failure or cancellation | | | | |
+## Independent reviews
 
-<!-- Keep applicable items. Use exact units and list remaining gaps. -->
-- Regression tests and coverage by affected module
-- UI changes, screenshots, semantic differences and worst pixel error
-- Optimized callback p95, sample counts and frame intervals, reported separately
-- Physical wheel or permission checks, hardware and observed behavior
-
-## Independent agent reviews
-
-<!-- Record reviewed summaries only. Use one row per agent and checkpoint.
-     For promotion, link prior task reviews. Record fresh candidate reviews separately. -->
-| Checkpoint | Agent | Head and base SHA / CI run and tested merge SHA | Verdict | Evidence, findings and resolution |
-| --- | --- | --- | --- | --- |
-| Before implementation | Architecture Reviewer | | Pending | |
-| Before push | QA | | Pending | |
-| Before push | Reviewer | | Pending | |
-| After CI | QA | | Pending | |
-| After CI | Reviewer | | Pending | |
-
-- [ ] Task targets develop or promotion goes from develop to main.
-- [ ] Branch is current, macos passed, both agents passed on current evidence and all review threads are resolved.
+<!-- Record architecture, pre-push and post-CI QA and Reviewer verdicts separately.
+     Give the reviewed revisions, evidence and resolution of any findings. -->
 
 ## Risk and recovery
 
-- Compatibility, saved settings and privacy impact
-- Rollback steps and any separate repository follow-ups
-
-## Review checklist
-
-- [ ] The diff matches the approved scope and contains no private evidence.
-- [ ] The evidence covers the current commit and identifies missing checks.
-- [ ] Thresholds and reviewed baselines are preserved or changes have separate approval.
-
-User acceptance is pending unless explicitly recorded. Merging does not authorize a release.
-
-Keep the PR in draft until both reviews and the current macOS run pass. Link the run and report the tested merge SHA. Never include private plans or credentials.
+<!-- Describe compatibility, privacy, settings, rollback and follow-ups. Separate
+     user acceptance from verification. Keep drafts until all checks pass. -->

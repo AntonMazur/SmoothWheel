@@ -14,7 +14,21 @@ The coordinator follows these steps locally and in Codex Cloud. Stop at the last
 6. **Hand off.** Demonstrate the result and mark Ready for Review only when the branch is current, CI succeeded, both agents passed on current evidence and all review conversations are resolved. Report the PR link, tested revision, evidence and remaining risks. Follow the [session handoffs](#session-handoffs) below.
 7. **Release separately.** When requested, prepare a candidate from the accepted `main` SHA. Run fresh QA and Reviewer checks against the exact build and SHA-256 manifest, including fixes-only releases. Obtain explicit approval before publishing the verified assets. Coordinate [GitHub Release, Homebrew and website](RELEASE.md) within the authorized scope.
 
-**Enforcement.** Both protected branches require a PR, an up-to-date branch, successful GitHub Actions `macos` and resolved review conversations for contributors. The owner retains administrative bypass. Codex must never use it. Codex coordinates agent reviews in-session, without paid API workflows or automatic GitHub Review. If interrupted, resume by checking the current head, base, run and evidence. Never infer agent approval from CI or silence.
+**Enforcement.** Both protected branches require a PR, an up-to-date branch, successful GitHub Actions `macos` and resolved review conversations for everyone, including administrators. Require success on the current revision for every required check. A missing, pending, failed, cancelled, skipped or stale result cannot authorize a merge. Codex coordinates agent reviews in-session, without paid API workflows or automatic GitHub Review. If interrupted, resume by checking the current head, base, run and evidence. Never infer agent approval from CI or silence.
+
+## Pull request metadata
+
+Before pushing an owner task, verify that `gh api user --jq .login` returns `AntonMazur`. GitHub records the account opening the PR as author. Use that account and assign it to the PR. Stop on an account mismatch. Preserve outside contributors’ authorship, existing labels and additional assignees.
+
+| Scope | Template | Label |
+| --- | --- | --- |
+| Release preparation on `ci/prepare-X-Y-Z` or promotion from develop to main | [Release](../.github/PULL_REQUEST_TEMPLATE/release.md) | `release` |
+| Only files under docs/ or the root README, CONTRIBUTING or CHANGELOG | [Documentation](../.github/PULL_REQUEST_TEMPLATE/documentation.md) | `documentation` |
+| Other changes | [Change](../.github/pull_request_template.md) | `bug` for fix/ branches, otherwise `enhancement` |
+
+For every new or reused PR, fill the applicable template with public results. Explain missing evidence, keep the headings and replace the prompts. Update the description after CI and reviews. For manual GitHub creation, copy the matching template or select it with `?template=documentation.md` or `?template=release.md` once deployed to the default branch. Set the label and assignee immediately. The label workflow also adds missing metadata using trusted base code. Check labels again after a scope change and remove obsolete ones manually.
+
+For CLI updates use `gh pr edit "$PR" --body-file artifacts/body.md`. A raw field containing an at-sign and a path posts the path literally. Read back `gh pr view "$PR" --json body,labels,author,assignees,headRefOid,baseRefOid` and compare with the intended text, account, label and reviewed revisions. Keep the PR in draft on a mismatch. The Cloud draft and ready commands perform metadata checks. The label workflow is separate from the required macOS check.
 
 ## Session handoffs
 
