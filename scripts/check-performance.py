@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 report = json.loads(Path(sys.argv[1]).read_text())
-for name in ["nativeCallback", "smoothCallback", "backgroundRendererCallback", "frameEmission"]:
+for name in ["nativeCallback", "smoothCallback", "backgroundRendererCallback", "assignedCallback", "frameEmission"]:
     result = report[name]
     if result["samples"] < 1000:
         raise SystemExit(f"Insufficient samples: {name}")

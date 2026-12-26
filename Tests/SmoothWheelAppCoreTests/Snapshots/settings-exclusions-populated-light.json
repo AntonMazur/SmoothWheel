@@ -28,7 +28,7 @@
         168,
         36
       ],
-      "text" : "App exclusions",
+      "text" : "Per app",
       "type" : "DesignButton",
       "value" : "0"
     },
@@ -50,7 +50,7 @@
         528,
         38
       ],
-      "text" : "Make exceptions.",
+      "text" : "Scrolling by app.",
       "type" : "NSTextField"
     },
     {
@@ -60,28 +60,39 @@
         528,
         19
       ],
-      "text" : "Keep games, remote desktops, or any app you prefer unchanged.",
+      "text" : "Choose a preset or keep an app’s native scrolling.",
       "type" : "NSTextField"
     },
     {
       "frame" : [
         34,
         386,
-        137,
+        221,
         19
       ],
-      "text" : "test.excluded.chat",
+      "text" : "test.browser",
       "type" : "NSTextField"
     },
     {
       "frame" : [
         34,
         368,
-        101,
+        221,
         14
       ],
-      "text" : "test.excluded.chat",
+      "text" : "test.browser",
       "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        263,
+        367,
+        168,
+        38
+      ],
+      "text" : "Relaxed",
+      "type" : "AppChoiceButton",
+      "value" : "0"
     },
     {
       "frame" : [
@@ -98,7 +109,49 @@
       "frame" : [
         34,
         334,
-        146,
+        221,
+        19
+      ],
+      "text" : "test.excluded.chat",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        34,
+        316,
+        221,
+        14
+      ],
+      "text" : "test.excluded.chat",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        263,
+        315,
+        168,
+        38
+      ],
+      "text" : "Native scrolling",
+      "type" : "AppChoiceButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        441,
+        315,
+        83,
+        38
+      ],
+      "text" : "Remove",
+      "type" : "DesignButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        34,
+        282,
+        221,
         19
       ],
       "text" : "test.excluded.game",
@@ -107,8 +160,8 @@
     {
       "frame" : [
         34,
-        316,
-        107,
+        264,
+        221,
         14
       ],
       "text" : "test.excluded.game",
@@ -116,8 +169,61 @@
     },
     {
       "frame" : [
+        263,
+        263,
+        168,
+        38
+      ],
+      "text" : "Native scrolling",
+      "type" : "AppChoiceButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
         441,
-        315,
+        263,
+        83,
+        38
+      ],
+      "text" : "Remove",
+      "type" : "DesignButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        34,
+        230,
+        221,
+        19
+      ],
+      "text" : "test.reader",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        34,
+        212,
+        221,
+        14
+      ],
+      "text" : "test.reader",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        263,
+        211,
+        168,
+        38
+      ],
+      "text" : "Reading",
+      "type" : "AppChoiceButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        441,
+        211,
         83,
         38
       ],

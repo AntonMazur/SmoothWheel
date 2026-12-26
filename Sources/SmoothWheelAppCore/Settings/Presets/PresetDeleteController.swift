@@ -7,8 +7,9 @@ final class PresetDeleteController: NSViewController {
     var onCancel: (() -> Void)?
     var onDelete: (() -> Void)?
 
-    init(name: String) {
-        question = "Delete “\(name)”?"
+    init(name: String, affectedApps: Int = 0) {
+        let impact = affectedApps == 1 ? "1 app will use global settings." : "\(affectedApps) apps will use global settings."
+        question = "Delete “\(name)”?" + (affectedApps > 0 ? "\n" + impact : "")
         super.init(nibName: nil, bundle: nil)
     }
 

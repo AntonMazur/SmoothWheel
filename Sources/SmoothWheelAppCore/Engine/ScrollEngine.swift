@@ -8,10 +8,19 @@ import ScrollTiming
 final class ScrollEngine: NSObject {
     static let inputTapLocation = CGEventTapLocation.cgAnnotatedSessionEventTap
     var enabled = false { didSet { resetInput(); updateTargetResolution() } }
-    var speed: Double { get { stream.speed } set { stream.speed = newValue } }
-    var smoothing: Double { get { stream.smoothing } set { stream.smoothing = newValue } }
-    var reversed: Bool { get { stream.reversed } set { stream.reversed = newValue } }
+    // Global controls remain independent of the stream driving the current glide.
+    var speed = 1.0
+    var smoothing = 0.45
+    var reversed = false
+    var appConfigurations: [String: ScrollConfiguration] = [:] {
+        didSet {
+            guard oldValue != appConfigurations else { return }
+            resetInput()
+            updateTargetResolution()
+        }
+    }
     var excluded = Set<String>() { didSet { resetInput(); updateTargetResolution() } }
+    private var needsRecipient: Bool { !excluded.isEmpty || !appConfigurations.isEmpty }
     private let stream = ScrollEventStream()
     private let diagnostics: ScrollDiagnostics?
     private let targets: ScrollTargetProviding
@@ -29,7 +38,7 @@ final class ScrollEngine: NSObject {
     var isAnimating: Bool { frameClock.isRunning }
 
     private func updateTargetResolution() {
-        if enabled, !excluded.isEmpty, let point = CGEvent(source: nil)?.location {
+        if enabled, needsRecipient, let point = CGEvent(source: nil)?.location {
             targets.start(at: point)
         } else { targets.stop() }
     }
@@ -109,11 +118,11 @@ final class ScrollEngine: NSObject {
         case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
             let pid = event.getIntegerValueField(.eventTargetUnixProcessID)
             if let motionRecipient, pid > 0, pid != motionRecipient { resetInput() }
-            if enabled, !excluded.isEmpty, pid <= 0 { targets.request(at: event.location) }
+            if enabled, needsRecipient, pid <= 0 { targets.request(at: event.location) }
             return Unmanaged.passUnretained(event)
         case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown:
             resetInput()
-            if enabled, !excluded.isEmpty { targets.invalidate(at: event.location) }
+            if enabled, needsRecipient { targets.invalidate(at: event.location) }
             return Unmanaged.passUnretained(event)
         default: break
         }
@@ -130,16 +139,21 @@ final class ScrollEngine: NSObject {
             owner = recipientOwner(pid)
         } else {
             owner = targets.target(at: event.location)?.owner
-            if !excluded.isEmpty { targets.request(at: event.location) }
+            if needsRecipient { targets.request(at: event.location) }
         }
         diagnostics?.destination(processID: pid, ownerResolved: owner != nil)
         let now = uptime()
-        let decision = routing.decide(owner: owner, excluded: excluded, time: now, recipientPID: pid > 0 ? pid : nil)
+        let decision = routing.decide(owner: owner, excluded: excluded, time: now,
+                                      recipientPID: pid > 0 ? pid : nil, hasAppPresets: !appConfigurations.isEmpty)
         diagnostics?.route(owner: owner ?? "unresolved", bypass: decision.mode == .native)
         guard decision.mode == .smooth else {
             cancelMotion(); return Unmanaged.passUnretained(event)
         }
         if decision.resetMotion { cancelMotion() }
+        let configuration = owner.flatMap { appConfigurations[$0] }
+        stream.speed = configuration?.speed ?? speed
+        stream.smoothing = configuration?.smoothing ?? smoothing
+        stream.reversed = configuration?.reversed ?? reversed
         let modifiers = ScrollEventStream.meaningfulModifiers(event.flags)
         if modifiers != stream.modifiers {
             if stream.hasPendingFrames { resetInput() }

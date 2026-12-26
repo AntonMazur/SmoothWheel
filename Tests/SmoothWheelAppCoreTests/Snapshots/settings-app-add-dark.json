@@ -1,0 +1,164 @@
+{
+  "controls" : [
+    {
+      "frame" : [
+        222,
+        604,
+        169,
+        29
+      ],
+      "text" : "SmoothWheel",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        27,
+        545,
+        169,
+        36
+      ],
+      "text" : "Scrolling",
+      "type" : "DesignButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        196,
+        545,
+        168,
+        36
+      ],
+      "text" : "Per app",
+      "type" : "DesignButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        364,
+        545,
+        169,
+        36
+      ],
+      "text" : "Playground",
+      "type" : "DesignButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        16,
+        474,
+        528,
+        38
+      ],
+      "text" : "Scrolling by app.",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        16,
+        439,
+        528,
+        19
+      ],
+      "text" : "Choose a preset or keep an app’s native scrolling.",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        34,
+        386,
+        117,
+        19
+      ],
+      "text" : "No apps added.",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        34,
+        356,
+        259,
+        16
+      ],
+      "text" : "All apps use your global scrolling settings.",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        18,
+        53,
+        524,
+        38
+      ],
+      "text" : "Add an application…",
+      "type" : "DesignButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        184,
+        379,
+        232,
+        24
+      ],
+      "text" : "Add application",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        144,
+        339,
+        272,
+        20
+      ],
+      "text" : "Example Browser",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        144,
+        293,
+        272,
+        38
+      ],
+      "text" : "Relaxed",
+      "type" : "AppChoiceButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        144,
+        249,
+        272,
+        36
+      ],
+      "text" : "1.6× speed · 80% smoothing · Global direction",
+      "type" : "NSTextField"
+    },
+    {
+      "frame" : [
+        144,
+        189,
+        132,
+        44
+      ],
+      "text" : "Cancel",
+      "type" : "PresetFocusButton",
+      "value" : "0"
+    },
+    {
+      "frame" : [
+        284,
+        189,
+        132,
+        44
+      ],
+      "text" : "Add",
+      "type" : "PresetFocusButton",
+      "value" : "0"
+    }
+  ],
+  "height" : 660,
+  "nativeCloseButton" : true,
+  "width" : 560
+}

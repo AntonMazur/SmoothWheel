@@ -27,7 +27,7 @@ public struct ScrollRoutingState {
     }
 
     public mutating func decide(owner nextOwner: String?, excluded: Set<String>, time: Double,
-                                recipientPID nextPID: Int64? = nil) -> Decision {
+                                recipientPID nextPID: Int64? = nil, hasAppPresets: Bool = false) -> Decision {
         // A different OS-assigned receiver is a different transaction, even
         // without an input pause. A late AX result alone cannot prove that.
         let changedRecipient = recipientPID != nil && nextPID != nil && recipientPID != nextPID
@@ -36,7 +36,7 @@ public struct ScrollRoutingState {
         if continuing, mode == .native {
             return Decision(mode: .native, resetMotion: false)
         }
-        let next: Mode = excluded.isEmpty ? .smooth : nextOwner.map { excluded.contains($0) ? .native : .smooth } ?? .native
+        let next: Mode = excluded.isEmpty && !hasAppPresets ? .smooth : nextOwner.map { excluded.contains($0) ? .native : .smooth } ?? .native
         let reset = changedRecipient || mode != next || owner != nextOwner
         owner = nextOwner; mode = next
         return Decision(mode: next, resetMotion: reset)

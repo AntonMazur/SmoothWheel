@@ -7,8 +7,9 @@ final class ReplayTarget: ScrollTargetProviding {
     var current: ScrollTarget?
     var onChange: ((ScrollTarget?) -> Void)?
     var onProbe: ((Double, Bool) -> Void)?
-    func start(at point: CGPoint) {}
-    func stop() {}
+    private(set) var started = false
+    func start(at point: CGPoint) { started = true }
+    func stop() { started = false }
     func target(at point: CGPoint) -> ScrollTarget? { current }
     func invalidate(at point: CGPoint) { current = nil; onChange?(nil) }
     func request(at point: CGPoint) {}

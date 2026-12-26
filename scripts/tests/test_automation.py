@@ -150,6 +150,7 @@ class AutomationTests(unittest.TestCase):
         self.assertNotIn(str(self.root), original)
         data = json.loads(original)
         self.assertEqual(data['timings']['nativeCallback'], dict(samples=1200, p95Ms=0.42))
+        self.assertEqual(data['timings']['assignedCallback'], dict(samples=1200, p95Ms=0.42))
         self.assertEqual(data['coverage']['ScrollCore']['covered'], 9)
         self.assertAlmostEqual(data['snapshots']['maxChangedPercent'], 0.3)
         Path('artifacts/performance/callbacks.json').write_text('{}')

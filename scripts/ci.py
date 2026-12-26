@@ -18,7 +18,7 @@ REPORTS = ('functional', 'routing', 'ui', 'snapshots', 'rapidReplacementAndReduc
 STAGES = {
     'tooling': ([sys.executable, 'scripts/tests/test_automation.py'], ['artifacts/tests/tooling.xml']),
     'tests': (['./scripts/test.sh'], ['artifacts/coverage/summary.json',
-              'artifacts/tests/saved-presets-results.json'] +
+              'artifacts/tests/saved-presets-results.json', 'artifacts/tests/per-app-replay.json'] +
               [f'artifacts/tests/{name}-swift-testing.xml' for name in REPORTS]),
     'performance': (['./scripts/measure-engine.sh'], ['artifacts/performance/callbacks.json',
                                                      'artifacts/performance/saved-presets.json']),

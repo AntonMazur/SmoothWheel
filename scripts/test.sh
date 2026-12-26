@@ -20,6 +20,7 @@ for root in [Path('.build-coverage'), Path('artifacts/coverage/profiles')]:
 for name in ['llvm.json', 'summary.json', 'summary.md']:
     Path('artifacts/coverage', name).unlink(missing_ok=True)
 Path('artifacts/tests/saved-presets-results.json').unlink(missing_ok=True)
+Path('artifacts/tests/per-app-replay.json').unlink(missing_ok=True)
 for report in Path('artifacts/tests').glob('*.comparison.json'):
     report.unlink()
 for report in Path('artifacts/tests').glob('*-swift-testing.xml'):

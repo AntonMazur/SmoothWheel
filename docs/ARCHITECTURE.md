@@ -39,6 +39,12 @@ The delegate owns the session, recovery timer and Objective-C actions. `Applicat
 
 The window uses `SettingsCoordinating` and the library uses `PresetApplying`. A preset editor captures the opening configuration and validates against the current store at commit time. `SettingsPages` creates one set of controls per window. `SettingsLayout` shares layout helpers. `Settings/Exclusions/ExclusionList.swift` owns row identity, viewport anchoring and row transitions. The window keeps navigation, overlays and focus restoration.
 
+### Per-app scrolling
+
+The menu captures the frontmost bundle ID when it opens. The menu and the settings list share AppScrollMenu and one SettingsCommands operation. AppPresetAssignments stores versioned references to built-ins or saved UUIDs. Native scrolling uses the existing excluded IDs, which take precedence on conflicting data. Removing a rule clears both. Unreadable data remains untouched. A missing saved preset uses the global configuration until the reference resolves or the user replaces it.
+
+SettingsCommands resolves references into a lookup on settings changes. ScrollEngine keeps global values separate from the effective stream values. Any active assignment or exclusion enables the existing asynchronous discovery path. ScrollRoutingState preserves native bursts when ownership is unknown. For smoothed events, the engine uses the receiving bundle ID to set the stream configuration before accepting the input. Frames continue with those values until cancellation or completion. Neither callback reads preferences or queries the preset library.
+
 ### Manual updates
 
 `Updates/UpdateAction.swift` obtains consent before starting a single request and restores the menu item on completion. Termination cancels the task. `ReleaseClient.swift` owns the ephemeral session and HTTP checks. `ReleaseCheck.swift` parses stable numeric versions and constructs a fixed GitHub release URL. Tests substitute the fetch operation with local responses.
