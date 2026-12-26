@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://smoothwheel.vercel.app">
+  <a href="https://smoothwheel.app">
     <img src="docs/assets/app-icon.png" alt="SmoothWheel app icon" width="128" height="128" />
   </a>
 </p>
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="https://smoothwheel.vercel.app">Website</a> ·
+  <a href="https://smoothwheel.app">Website</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="CHANGELOG.md">Release notes</a> ·
   <a href="https://github.com/AntonMazur/SmoothWheel/issues">Report an issue</a>
@@ -35,7 +35,7 @@
 
 > The download is **ad-hoc signed and not notarized**. macOS may require explicit approval before opening it. Accessibility permission is required. [Compatibility details](#compatibility-and-known-limitations).
 
-[New in 0.5.0](https://smoothwheel.vercel.app/whats-new/) · Launch at login, switch presets from the menu bar and pause smoothing with **Control–Option–Command–S**.
+[New in 0.5.0](https://smoothwheel.app/whats-new/) · Launch at login, switch presets from the menu bar and pause smoothing with **Control–Option–Command–S**.
 
 ## Make scrolling feel right
 
