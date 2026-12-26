@@ -1,4 +1,5 @@
 import AppKit
+import ScrollCore
 import Testing
 @testable import SmoothWheelAppCore
 
@@ -182,4 +183,41 @@ private struct LandingTrial: Codable {
     let reversed = late.frames.filter { $0.timeMs >= reversalTime }
     #expect(reversed.map(\.y) == fresh.frames.map(\.y))
     #expect(reversed.map(\.timeMs) == fresh.frames.map(\.timeMs))
+}
+
+@Test @MainActor func slowWheelCadence() throws {
+    // Max gap and mean coefficient of variation across four display phases.
+    // CV ceilings are 80% of the pre-fix production replay at 60 and 120 Hz.
+    let limits: [(ScrollPreset, Int, Double, Double)] = [
+        (.precise, 60, 66.67, 0.4459), (.precise, 120, 58.34, 0.4330),
+        (.balanced, 60, 50.01, 0.5154), (.balanced, 120, 50.01, 0.4718),
+        (.relaxed, 60, 50.01, 0.3876), (.relaxed, 120, 50.01, 0.3946)
+    ]
+    for (preset, hz, maxGap, maxVariation) in limits {
+        for sign: Int32 in [-1, 1] {
+            let inputs = (0..<8).map { WheelInput(timeMs: Double(1 + 100 * $0), y: sign) }
+            var variations = [Double]()
+            var worstGap = 0.0
+            for phase in [0.0, 0.25, 0.5, 0.75] {
+                let trial = try replay(preset.rawValue, inputs: inputs, hz: hz, phase: phase,
+                                       speed: preset.speed, smoothing: preset.smoothing)
+                let single = try replay("isolated", inputs: [inputs[0]], hz: hz, phase: phase,
+                                        speed: preset.speed, smoothing: preset.smoothing)
+                #expect(trial.frames.first?.timeMs == single.frames.first?.timeMs)
+                #expect(trial.totalY == Int((24 * preset.speed).rounded()) * Int(sign))
+                #expect(trial.frames.allSatisfy { $0.y == Int(sign) && $0.x == 0 })
+                let last = try #require(trial.frames.last)
+                #expect(last.timeMs - 701 <= 120)
+                let times = trial.frames.map(\.timeMs)
+                let gaps = zip(times.dropFirst(), times).map { $0 - $1 }
+                let longest = try #require(gaps.max())
+                worstGap = max(worstGap, longest)
+                let mean = gaps.reduce(0, +) / Double(gaps.count)
+                let variance = gaps.reduce(0.0) { $0 + ($1 - mean) * ($1 - mean) } / Double(gaps.count)
+                variations.append(variance.squareRoot() / mean)
+            }
+            #expect(worstGap <= maxGap, "\(preset) at \(hz) Hz")
+            #expect(variations.reduce(0, +) / 4 <= maxVariation, "\(preset) at \(hz) Hz")
+        }
+    }
 }
