@@ -160,7 +160,7 @@ import Testing
         }
         try coordinator.applySavedPreset(saved.id)
         coordinator.resetScrolling()
-        #expect(coordinator.configuration == ScrollConfiguration(speed: 1, smoothing: 0.45, reversed: false))
+        #expect(coordinator.configuration == ScrollConfiguration(speed: 1.3, smoothing: 0.45, reversed: false))
         #expect(coordinator.presetStore.presets == [saved]); #expect(coordinator.presetTitle == "Balanced")
         #expect(coordinator.engine.excluded == ["excluded.app"])
         try coordinator.presetStore.select(nil) // No-op selection must not rewrite preferences.

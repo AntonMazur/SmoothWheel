@@ -5,7 +5,7 @@ public enum ScrollPreset: String, CaseIterable, Sendable {
     case relaxed = "Relaxed"
 
     public var speed: Double {
-        switch self { case .precise: return 0.8; case .balanced: return 1; case .relaxed: return 1.2 }
+        switch self { case .precise: return 1.0; case .balanced: return 1.3; case .relaxed: return 1.6 }
     }
     public var smoothing: Double {
         switch self { case .precise: return 0.15; case .balanced: return 0.45; case .relaxed: return 0.8 }

@@ -35,7 +35,7 @@
 
 > The download is **ad-hoc signed and not notarized**. macOS may require explicit approval before opening it. Accessibility permission is required. [Compatibility details](#compatibility-and-known-limitations).
 
-[New in 0.5.1](CHANGELOG.md#051--2026-12-26) · Small wheel steps can start sooner, repeated steps keep their distance, and each axis responds independently when you reverse direction. [Version history](https://smoothwheel.app/whats-new/)
+[New in 0.5.1](CHANGELOG.md#051--2026-12-26) · Slow wheel steps feel more even. The three built-in presets scroll farther with the same smoothing. Select a preset again to use its new speed. [Version history](https://smoothwheel.app/whats-new/)
 
 ## Make scrolling feel right
 
