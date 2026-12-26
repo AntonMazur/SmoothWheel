@@ -34,7 +34,7 @@ enum PreviousPresetNotice: Equatable, Codable {
 /// recognize the same record on either side of the save without picking another name.
 final class PreviousPresetMigration {
     static let key = "previousPreset051"
-    enum State: Codable {
+    enum State: Codable, Equatable {
         case saving(SavedScrollPreset, reused: Bool)
         case pending(PreviousPresetNotice)
     }
@@ -64,18 +64,18 @@ final class PreviousPresetMigration {
                         else { return finish() }
                         try store.activatePrevious(record, reused: reused)
                     }
-                    try publish(.saved(record, reused: reused))
+                    try publish(.saved(record, reused: reused), store: store)
                 }
                 return
             }
 
             guard let preset = selection.previousBuiltIn, hasStoredValues(selection.configuration) else { return finish() }
             guard let candidate = store.previousCandidate(for: preset, configuration: selection.configuration) else {
-                return try publish(.full(selection.configuration))
+                return try publish(.full(selection.configuration), store: store)
             }
             try write(.saving(candidate.record, reused: candidate.reused))
             try store.activatePrevious(candidate.record, reused: candidate.reused)
-            try publish(.saved(candidate.record, reused: candidate.reused))
+            try publish(.saved(candidate.record, reused: candidate.reused), store: store)
         } catch {
             finish()
             pending = .failure(error)
@@ -108,8 +108,16 @@ final class PreviousPresetMigration {
         guard defaults.data(forKey: Self.key) == data else { throw SavedPresetError.writeFailed }
     }
 
-    private func publish(_ notice: PreviousPresetNotice) throws {
-        try write(.pending(notice))
+    private func publish(_ notice: PreviousPresetNotice, store: SavedPresetStore) throws {
+        do {
+            try write(.pending(notice))
+        } catch {
+            // The original intent can still recover this exact committed record on relaunch.
+            guard case .saved(let record, let reused) = notice, store.activePreset == record,
+                  let data = defaults.data(forKey: Self.key),
+                  try JSONDecoder().decode(State.self, from: data) == .saving(record, reused: reused)
+            else { throw error }
+        }
         pending = .success(notice)
     }
 

@@ -22,6 +22,7 @@ func verifyPresetNoticeDismissal() throws {
         defer { window.close(); engine.stop() }
         // AppKit's window close animation stops Swift Testing's main run loop.
         window.animationBehavior = .none
+        if action == "click" { window.appearance = NSAppearance(named: .aqua) }
         window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
         controller.refresh()
         let key = Notification(name: NSWindow.didBecomeKeyNotification, object: window)
@@ -52,6 +53,18 @@ func verifyPresetNoticeDismissal() throws {
         #expect(root.accessibilityChildren()?.first as? NSView === alert.view)
         controller.refresh()
         #expect(controller.presetPresentation === alert)
+        if action == "click" {
+            let overlay = try #require(root.hitTest(NSPoint(x: 490, y: 158)) as? PresetOverlay)
+            #expect(overlay.dimOpacity == 0.18)
+            for (appearance, opacity) in [(NSAppearance.Name.darkAqua, CGFloat(0.36)), (.aqua, 0.18)] {
+                window.appearance = NSAppearance(named: appearance)
+                window.displayIfNeeded()
+                #expect(overlay.effectiveAppearance.name == appearance)
+                #expect(overlay.dimOpacity == opacity)
+                #expect(controller.presetPresentation === alert)
+                #expect(window.firstResponder === alert.confirm)
+            }
+        }
         switch action {
         case "escape", "return":
             let escape = action == "escape"

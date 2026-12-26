@@ -172,6 +172,45 @@ struct PreviousPresetTests {
         }
     }
 
+    @Test func rejectedNoticeWriteKeepsTheCommittedPresetAndRecovers() throws {
+        final class DroppedNotice: UserDefaults {
+            override func set(_ value: Any?, forKey key: String) {
+                if key == PreviousPresetMigration.key, let data = value as? Data,
+                   case .pending = try? JSONDecoder().decode(PreviousPresetMigration.State.self, from: data) { return }
+                super.set(value, forKey: key)
+            }
+        }
+        for invalidate in [false, true] {
+            let suite = "local.smoothwheel.tests.\(UUID())"
+            let defaults = try #require(DroppedNotice(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            seed(defaults, reversed: true)
+            let first = app(defaults)
+            defer { first.engine.stop() }
+            let record = try #require(first.presetStore.activePreset)
+            #expect(record.configuration == first.configuration)
+            let expected = PreviousPresetNotice.saved(record, reused: false)
+            #expect(try first.pendingPresetNotice?.get() == expected)
+
+            let resumed = app(defaults)
+            defer { resumed.engine.stop() }
+            #expect(resumed.presetStore.activePreset == record)
+            #expect(resumed.presetStore.presets == [record])
+            #expect(try resumed.pendingPresetNotice?.get() == expected)
+            if invalidate {
+                try resumed.applyBuiltInPreset(.balanced)
+                try resumed.applySavedPreset(record.id)
+            } else {
+                resumed.acknowledgePresetNotice()
+            }
+            let next = app(defaults)
+            defer { next.engine.stop() }
+            #expect(next.presetStore.presets == [record])
+            #expect(next.presetStore.activePreset == record)
+            #expect(next.pendingPresetNotice == nil)
+        }
+    }
+
     @Test func failedCollectionWriteDoesNotPublishSuccess() throws {
         final class DroppedWrite: UserDefaults {
             override func set(_ value: Any?, forKey key: String) {

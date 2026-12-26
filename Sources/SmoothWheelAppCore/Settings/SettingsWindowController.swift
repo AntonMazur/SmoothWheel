@@ -356,10 +356,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let wrapper = (panel.superview as? SettingsSurface) ?? SettingsSurface(frame: scene.bounds)
         let panelOpacity = motion.activate(wrapper)
         wrapper.autoresizingMask = [.width, .height]
-        if controller is PresetNoticeController {
-            overlay.dimOpacity = scene.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 0.36 : 0.18
-        } else {
-            overlay.dimOpacity = controller is PresetDeleteController ? 0.12 : 0.06
+        switch controller {
+        case is PresetNoticeController: overlay.style = .notice
+        case is PresetDeleteController: overlay.style = .delete
+        default: overlay.style = .standard
         }
         overlay.autoresizingMask = [.width, .height]
         overlay.onClose = { [weak controller] in controller?.cancelOperation(nil) }
