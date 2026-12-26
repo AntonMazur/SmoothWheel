@@ -1,16 +1,15 @@
 <p align="center">
-  <a href="https://smoothwheel.vercel.app">
+  <a href="https://smoothwheel.app">
     <img src="docs/assets/app-icon.png" alt="SmoothWheel app icon" width="128" height="128" />
   </a>
 </p>
 
 <h1 align="center">SmoothWheel</h1>
 
-<p align="center"><strong>A familiar mouse. A smoother Mac.</strong></p>
+<p align="center"><strong>Make any mouse feel native on Mac.</strong></p>
 
 <p align="center">
-  Turn stepped mouse-wheel scrolling into a smoother, more comfortable experience.<br />
-  A native macOS menu-bar app, built with Swift and AppKit.
+  Enjoy smooth, natural scrolling with your favorite mouse.
 </p>
 
 <p align="center">
@@ -25,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="https://smoothwheel.vercel.app">Website</a> ·
+  <a href="https://smoothwheel.app">Website</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="CHANGELOG.md">Release notes</a> ·
   <a href="https://github.com/AntonMazur/SmoothWheel/issues">Report an issue</a>
@@ -33,19 +32,37 @@
 
 <p align="center">Free and open source. No account. No analytics in the app.</p>
 
-> The download is **ad-hoc signed and not notarized**. macOS may require explicit approval before opening it. Accessibility permission is required. [Compatibility details](#compatibility-and-known-limitations).
+<p align="center">
+  <img src="docs/assets/wheel-comparison.png" width="900" alt="Illustration of six wheel steps down and back. The default list jumps one row at a time. SmoothWheel glides between rows and stops at the same place." />
+</p>
 
-[New in 0.5.0](https://smoothwheel.vercel.app/whats-new/) · Launch at login, switch presets from the menu bar and pause smoothing with **Control–Option–Command–S**.
+> **Before you install** · The download runs on Apple Silicon Macs with macOS 13 or later. It’s ad-hoc signed and **not notarized**, so macOS may block the first launch. SmoothWheel needs Accessibility permission to handle wheel events. [First launch guide](docs/INSTALL.md#first-launch)
 
-## Make scrolling feel right
+## Get started
 
-Choose a preset, save your own scrolling settings, and keep the original behavior in apps you exclude.
+[Download SmoothWheel.zip](https://github.com/AntonMazur/SmoothWheel/releases/latest/download/SmoothWheel.zip), unzip it and drag **SmoothWheel.app** into **Applications**. Or install with [Homebrew](https://github.com/AntonMazur/homebrew-tap) using the developer’s tap.
+
+```sh
+brew install --cask antonmazur/tap/smoothwheel
+```
+
+1. Open **SmoothWheel** from Applications. Grant access in **System Settings → Privacy & Security → Accessibility**.
+2. Turn on **Enable smoothing** if you just granted access. Select **Balanced** and try the wheel in the **Playground**.
+3. Hold **Option** as you scroll to compare with your usual wheel movement. Release it to feel the difference.
+
+Close the settings window when you’re done. SmoothWheel stays in the menu bar. Click the mouse icon to reopen settings, turn on **Launch at Login**, or quit.
+
+## Make the wheel feel right
+
+In [0.5.1](CHANGELOG.md#051--2026-12-26), slow wheel steps feel more even. **Precise** now uses 1.0× speed, **Balanced** 1.3× and **Relaxed** 1.6×. Your saved settings stay the same. Select a built-in preset again to use its new speed.
+
+If one click takes you too far, lower **Scroll speed**. If the page keeps moving too long after you stop, lower **Smoothing**. You can also reverse the wheel direction without changing your trackpad.
 
 <table>
   <tr>
-    <th align="center">Find your feel</th>
-    <th align="center">Switch saved presets</th>
-    <th align="center">Choose where it works</th>
+    <th align="center">Tune the wheel</th>
+    <th align="center">Switch presets</th>
+    <th align="center">Exclude apps</th>
   </tr>
   <tr>
     <td align="center"><img src="Tests/SmoothWheelAppCoreTests/Snapshots/settings-active-light.png" alt="SmoothWheel scrolling settings with a preset picker, speed and smoothing controls, and reverse direction" width="280" /></td>
@@ -54,77 +71,49 @@ Choose a preset, save your own scrolling settings, and keep the original behavio
   </tr>
   <tr>
     <td align="center">Adjust speed, smoothing, and direction.</td>
-    <td align="center">Save and switch between named settings.</td>
-    <td align="center">Per-app exclusions.<br />Your preferences, your workflow.</td>
+    <td align="center">Keep separate settings for reading and work.</td>
+    <td align="center">Keep native scrolling in apps you choose.</td>
   </tr>
 </table>
 
-[See all screens in light and dark appearance](docs/screenshots/README.md).
+[Browse all screens in light and dark mode](docs/screenshots/README.md)
 
-## Why SmoothWheel?
+### Save a setup for each task
 
-- **Smoother wheel scrolling.** Smooth discrete vertical and horizontal input from standard third-party mouse wheels.
-- **Your preferred feel.** Start with one of three built-in presets, or save your own speed, smoothing, and wheel direction under a name.
-- **Trackpad-friendly.** Continuous trackpad events pass through unchanged.
-- **Control when you need it.** Per-app exclusions, Option to bypass, and Control/Command scrolling-shortcut passthrough.
-- **Try it as you tune it.** A built-in scroll playground lets you test your settings.
-- **Private and native.** Preferences stay on your Mac. Only a confirmed manual update check contacts GitHub. SmoothWheel requires no account or third-party runtime dependencies.
+Try a longer glide for reading and a quicker stop for spreadsheets. Choose **Preset → Save** to name each setup, then switch between them from **Presets** in the menu bar. Each preset remembers speed, smoothing and direction. Your app exclusions stay the same.
 
-## Get started
+If you see **Modified**, select the preset again to restore it or choose **Save** to keep the changes under a new name. **Manage presets** lets you rename or delete saved presets. You can save up to 50 on your Mac, each with a unique name of 1–40 characters. Resetting scrolling settings keeps your library.
 
-**Using Homebrew?** Install from the [developer-maintained tap](https://github.com/AntonMazur/homebrew-tap):
+### Take a break from smoothing
 
-```sh
-brew install --cask antonmazur/tap/smoothwheel
-```
+• One scroll · Hold **Option** while scrolling.<br />
+• One app · Add it to **App exclusions**.<br />
+• All apps · Choose **Pause Smoothing** or press **Control–Option–Command–S**. Repeat to resume.
 
-Then open SmoothWheel from Applications and follow steps 2–3 below. The current build requires Apple Silicon. See the [installation guide](docs/INSTALL.md) for first launch, updates, removal, and existing manual installations.
-
-**Prefer a direct download?**
-
-1. [Download SmoothWheel.zip](https://github.com/AntonMazur/SmoothWheel/releases/latest/download/SmoothWheel.zip), extract it, and move **SmoothWheel.app** to **Applications**.
-2. Open the app and grant access in **System Settings → Privacy & Security → Accessibility**.
-3. If you just granted access, turn on **Enable smoothing**. Start with **Balanced**. Adjust speed and smoothing to your preference, or try the built-in **Playground**.
-
-Once setup is complete, SmoothWheel starts quietly in the menu bar with smoothing enabled. Choose **Launch at Login** in the mouse menu to start automatically when you sign in. **Pause Smoothing** lasts until you resume or relaunch. Hold **Option** while scrolling to temporarily bypass it. Add an app under **App exclusions** to keep its original scrolling. Close the settings window to keep SmoothWheel in the menu bar; quit from its menu.
-
-### Menu bar controls
-
-The mouse icon means smoothing is active. A pause circle means it is off. Choose **Presets** to apply a built-in or saved preset, even while paused. A checkmark identifies the current preset. Select a modified preset again to restore its saved settings.
-
-Press **Control–Option–Command–S** to pause or resume from any app. Uncheck **Global Shortcut** to release those keys. If registration fails, resolve the shortcut conflict and choose **Retry Global Shortcut**.
-
-After wake or a lost event tap, SmoothWheel tries to restore an active session up to three times. A manual pause lasts until you resume or relaunch. If Accessibility access was revoked, restore access and select **Enable Smoothing**.
-
-Choose **Check for Updates…** to compare the installed version with the latest stable release and read the release notes. After confirmation, SmoothWheel requests public release information from GitHub, which receives standard network information such as your IP address. The app compares versions locally and sends no scrolling data or preferences.
-
-### How it behaves
-
-The 1× baseline travels three times the native wheel distance. Exclusions follow the event’s receiving process, including inactive windows and system popovers. Known destinations use a cached identity lookup; asynchronous Accessibility hit-testing is a fallback for events without recipient metadata. An unresolved wheel burst passes through natively until its next burst. Background document renderers are tracked too, so Notes attachments receive smoothing and direction settings. Continuous events from other utilities pass through unchanged.
-
-The [0.3.17 release notes](CHANGELOG.md#0317--2026-11-19) explain the scrolling fixes and include measured callback timing, frame intervals and test coverage, with their limits.
-
-## Help test your mouse
-
-Using a Logitech, Razer, Microsoft, or another standard mouse? A five-minute test can help other Mac users choose with more confidence. Reports of smooth scrolling are just as useful as bug reports.
-
-**[Share your mouse and app results](https://github.com/AntonMazur/SmoothWheel/issues/new?template=compatibility_report.yml)** · [Compatibility table and test guide](docs/COMPATIBILITY.md)
+[Version history](https://smoothwheel.app/whats-new/) · [Installation, updates and removal](docs/INSTALL.md)
 
 ## Compatibility and known limitations
 
-Version **0.5.0** is an Apple Silicon build, ad-hoc signed and not notarized. Physical Razer testing and native event/frame-clock regressions have been performed; broad application compatibility and the oldest supported macOS still need validation. Slight landing movement remains reported in Gmail. The reverted Chrome-specific trial is documented in the [changelog](CHANGELOG.md).
+SmoothWheel works with the discrete steps of a mouse wheel, both vertically and horizontally. Trackpad gestures, continuous input from other utilities and scrolling shortcuts with Control or Command pass through unchanged. At **1×**, the wheel travels three times the native distance. The illustration above holds distance constant to show the difference in motion.
 
-## Saved presets
+We’ve tested with a physical Razer mouse. Coverage across other mice, apps and macOS 13 is still limited. Some users may notice a small movement as scrolling stops in Gmail. See the [compatibility table](docs/COMPATIBILITY.md) and [changelog](CHANGELOG.md) for details.
 
-Open **Preset → Save** to name your current speed, smoothing, and direction. Select a saved name to restore it. Open **Manage presets**, choose a saved name, then use **Rename** or **Delete**. After adjusting a saved preset, the picker shows **Modified**. Use **Save** to keep those adjustments as a new preset. Reset Scrolling Settings keeps your saved library.
+**How does your mouse feel?** A quick report with your mouse model, macOS version and the app you tried helps other people check compatibility. [Share your results](https://github.com/AntonMazur/SmoothWheel/issues/new?template=compatibility_report.yml) even if everything worked.
 
-Presets stay on your Mac. Names are 1–40 characters and unique, with room for 50 saved presets. Exclusions and the Enable smoothing switch are separate settings.
+### Troubleshooting
 
-[See the preset screens](docs/screenshots/README.md).
+• **The shortcut is taken.** Uncheck **Global Shortcut** to free the keys, or resolve the conflict and choose **Retry Global Shortcut**.<br />
+• **Smoothing stopped after sleep.** SmoothWheel tries up to three times to restore an active session after wake or loss of the event tap. If Accessibility access was revoked, restore it and turn on **Enable smoothing**. A pause circle in the menu bar means smoothing is off. A manual pause lasts until you resume or relaunch.
+
+## Privacy and updates
+
+Scrolling and preferences stay on your Mac. SmoothWheel has no analytics or third-party runtime dependencies.
+
+Choose **Check for Updates…** and confirm to request release information from GitHub. GitHub receives standard network information, including your IP address. SmoothWheel compares versions locally and sends no scrolling data or preferences.
 
 ## Build and test
 
-Requires macOS with Xcode 16+ and Swift Testing. The package targets macOS 13; the host architecture is built. macOS 14+ uses a display-linked clock, with a timer fallback on macOS 13.
+SmoothWheel is a native Swift and AppKit menu bar app. Build on macOS with Xcode 16 or later and Swift Testing. The scripts target the host architecture and produce `releases/SmoothWheel.zip`.
 
 ```sh
 ./scripts/test.sh
@@ -132,28 +121,25 @@ Requires macOS with Xcode 16+ and Swift Testing. The package targets macOS 13; t
 ./scripts/package-source.sh
 ```
 
-See [testing and measurement](docs/TESTING.md) for coverage gates, snapshot review, and the optimized engine benchmark.
+Follow [Get started](#get-started) to install a local build. Rebuilding changes its ad-hoc signature, so you may need to refresh Accessibility permission.
 
-The built app ZIP is `releases/SmoothWheel.zip`. Follow [Get started](#get-started) to install it. Rebuilding changes the ad-hoc signature and may require refreshing its existing Accessibility approval.
+### How scrolling works
 
-## Structure
+SmoothWheel smooths wheel events for the window receiving them. It caches the recipient and uses asynchronous Accessibility hit-testing when event metadata is missing. If it can’t determine the recipient, that burst keeps native scrolling. This also covers inactive windows, system popovers and background document renderers such as Notes attachments.
 
-- `Sources/ScrollCore`: motion mathematics and shared presets.
-- `Sources/ScrollEvents`: testable Quartz event conversion.
-- `Sources/ScrollTiming`: target-display frame clock.
-- `Sources/SmoothWheelAppCore`: native controls, settings, diagnostics, and testable engine coordinator.
-- `Sources/SmoothWheel`: executable entry point.
-- `Tests`: production-engine replays, UI snapshots, motion, native scrolling, resolver, and clock regressions.
-- `design/tokens/soft-form.json`: native design-token source.
-- `scripts`: build support, validation, and reproducible benchmarks.
-- `docs`: release steps and performance investigations.
+The app uses a display-linked clock on macOS 14 and later, with a timer fallback on macOS 13. See [testing and measurement](docs/TESTING.md) and the [0.3.17 timing results](CHANGELOG.md#0317--2026-11-19).
 
-The website is a separate project. No website source, design boards, or website Git history is included here.
+### Project map
+
+• [ScrollCore](Sources/ScrollCore) handles motion and shared presets. [ScrollEvents](Sources/ScrollEvents) converts Quartz events. [ScrollTiming](Sources/ScrollTiming) drives the frame clock.<br />
+• [SmoothWheelAppCore](Sources/SmoothWheelAppCore) contains settings, native controls, diagnostics and the engine coordinator. [SmoothWheel](Sources/SmoothWheel) launches the app.<br />
+• The [test suite](Tests) covers engine replays, snapshots and regressions. [Design tokens](design/tokens/soft-form.json) define the visual system.<br />
+• [Scripts](scripts) handle builds, verification and benchmarks. The [documentation](docs) covers release steps and performance investigations. The website lives in a separate repository.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [release preparation](docs/RELEASE.md). Use focused pull requests and meaningful behavior tests. There are no third-party runtime dependencies.
+See the [contribution guide](CONTRIBUTING.md) for focused pull requests and behavior tests. Maintainers can follow the [release guide](docs/RELEASE.md).
 
 ## License
 
-[MIT](LICENSE). Independent project; no affiliation with Apple, Razer, or other mouse manufacturers.
+[MIT](LICENSE). SmoothWheel is an independent project with no affiliation with Apple, Razer or other mouse manufacturers.

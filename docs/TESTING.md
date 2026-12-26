@@ -82,3 +82,81 @@ Opt-in diagnostics report `firstOutput` (count, p95Ms, maximumMs) from the routi
 The distributions also include nearest-rank `p99Ms`. `reversalLatency` measures time from an active axis reversal to its first moving packet (the longer wait if both axes reverse and resume together). `maximumDistanceErrorPoints` records the largest absolute remaining rounding credit across axes when a glide stops, excluding cancelled motion and distance beyond the backlog cap. Use the burst replays to check accumulated distance.
 
 `displayLinkStarts` counts new display links, excluding resumes and the macOS 13 timer. `frameJitter` measures absolute deviation of active tick intervals from the nominal display period. `estimatedMissedFrames` counts extra nominal periods rounded to the nearest refresh over the same first 20,000 active intervals. Adaptive refresh can contribute to both values. Neither measures frames rendered by other applications.
+
+## Automation checks
+
+Use a clean checkout on macOS 26. Run `python3 scripts/tests/test_automation.py` for tooling tests or `python3 scripts/ci.py` to reproduce the full job. The latter replaces generated reports and the local build ZIP. It sets CI mode and disables snapshot recording. It runs tooling, Swift tests, optimized measurements and the release build in sequence even if an earlier stage fails. Any failed stage or missing required output fails the job. Inspect `artifacts/stages.json` and the corresponding XML, coverage, snapshot and measurement reports.
+
+Every pull request runs the full macOS job. On pushes to main or develop, only changes confined to README.md, CONTRIBUTING.md and Markdown under docs/ take the diff and local-link path. The link check covers inline relative Markdown links, excluding anchors. Unknown paths trigger all checks. Superseded PR jobs cancel. The job keeps test evidence for 14 days. Both protected branches require the `macos` check. See the [delivery sequence](IMPLEMENTATION.md#default-sequence) for agent reviews.
+
+The three asynchronous resolver tests run together in a dedicated process to keep synchronous AppKit work off their main run loop. Their profiles join the coverage merge and their report contributes to the functional count. The old and new targets overlap in the stale-result test, so pointer containment alone cannot pass it. For repeated focused checks use the following command after a full build.
+
+```sh
+swift test --disable-sandbox --build-system native --manifest-cache local --scratch-path .build-coverage --enable-code-coverage --skip-build --filter 'slowLookupDoesNotBlock|displayFramesContinue|resolverKeepsValid'
+```
+
+For a new change run `./scripts/plan.sh scroll-fix` and then `./scripts/plan.sh --check docs/plans/YYYY-MM-DD-scroll-fix.md` with the created filename. The validator checks required sections and nonempty criteria fields. Record actual approval separately. Use the PR template to summarize the decision, evidence and remaining work.
+
+
+### Display-independent snapshot fixture
+
+Use `./scripts/test.sh` for the reviewed 560 × 660 point window captures. The snapshot process alone runs with a macOS sandbox profile that denies the active WindowServer connection. This keeps display-dependent pixel alignment out of the one-pixel-per-point bitmap and the corresponding layout JSON. The fixture still builds the real settings window, renders all states and checks native controls. Direct `swift test` without that profile can produce different bounds on a Retina display.
+
+The native keyboard, display clock and transition checks retain their normal graphical session. Both UI processes contribute JUnit reports and coverage. A missing sandbox tool, failed capture or missing comparison fails the run. If a future macOS release removes sandbox-exec, review a replacement fixture before migrating. Never substitute a different baseline or silently skip a state.
+
+## Isolated tasks and review reports
+
+Fetch the task base explicitly. The local helper defaults to `origin/main` and uses a local `work/scroll-fix` branch. With `--base` it uses the supplied revision without fetching. Map that branch to a shared prefix when pushing.
+
+```sh
+git fetch origin develop &&
+python3 scripts/dev.py start scroll-fix --base origin/develop
+# In the printed directory, fill out the generated plan and obtain approval.
+# Implement the reviewed change and commit only the intended public inputs.
+python3 scripts/dev.py verify
+python3 scripts/dev.py report
+```
+
+The task plan stays local. Only the untracked plan identified in the worktree metadata and ordinary ignored outputs may remain outside the commit. Approval is a separate human decision. The command never stages, pushes, installs, creates a PR or cleans up a worktree. A failed setup leaves any partial checkout intact. Inspect `git worktree list` and the named branch before recovery.
+
+Verification runs the full local CI suite even for documentation. It replaces generated CI evidence and the build ZIP. The reports in `artifacts/review/report.md` and `report.json` contain aggregate results. Copy the relevant figures into the PR template after review. The local manifest in the worktree Git directory binds evidence digests to the commit and run ID. Rebuilding the report does not run CI. Treat a nonzero exit, missing inputs, changed evidence or a different HEAD as requiring investigation and fresh verification. Only one dev.py verification or report operation may run per worktree. Do not run standalone build scripts in parallel in that checkout.
+
+## Hosted macOS capacity
+
+Once installed on the default branch, [the retry workflow](../.github/workflows/retry-macos.yml) uses a standard Ubuntu runner to inspect completed **Build and test** failures. It runs trusted default-branch code only. It never checks out PR code or downloads artifacts. The required check still runs on `macos-26`.
+
+A failed run qualifies only when GitHub reports that the hosted runner was never acquired, the sole job has no assigned runner or steps, and the run still matches the current in-repository PR or protected branch. The controller rechecks after 2 minutes for attempt two and after 5 minutes for attempt three. Manual reruns count toward that limit. The first controller watches for up to 20 minutes for the second result. Duplicate events serialize by run ID.
+
+A queued job, user cancellation, test or build failure, changed revision, fork or missing evidence cannot trigger recovery. Keep the PR in draft until the original required check passes and fresh reviews finish. After three attempts report the run link and failure. Never lower thresholds or substitute the controller result for macOS CI.
+
+## Cloud commands
+
+Select the SmoothWheel environment. In the project root, use Git, Python 3.9+ and authenticated GitHub CLI with repository, Actions and artifact access. Use the environment's existing authentication. Never store tokens in this repository. When starting on main, first fetch and switch to the reviewed develop checkout in a clean task. Stop on missing access or divergent work.
+
+```sh
+git fetch --no-tags origin refs/heads/develop:refs/remotes/origin/develop
+git switch --detach origin/develop
+python3 scripts/cloud.py preflight
+python3 scripts/cloud.py start fix/example
+```
+
+Start runs in this checkout and creates a private plan inside Git metadata. Follow [the review procedure](IMPLEMENTATION.md#codex-cloud). For an existing task switch to its own remote branch and resume the same PR. Do not rerun start on a branch with commits. Use feature/, fix/, performance/ or ci/. Keep the local worktree helper separate.
+
+After approval, implementation and commit, run the portable tests, request both reviews and prepare a public summary using the [matching PR template](IMPLEMENTATION.md#pull-request-metadata) in ignored artifacts. Use the owner account for owner tasks. The draft command updates the supplied title and body even on reuse, adds the label and assignee, and verifies the saved result. Preserve existing reviewer evidence in the supplied file. The draft command repeats portable tests, checks generated tokens and links, and pushes only the task branch. It returns an existing Ready PR to draft even when the head SHA is unchanged. A matching head skips the push. Check for a matching PR before retrying an interrupted submission.
+
+```sh
+python3 scripts/tests/test_automation.py
+python3 scripts/cloud.py draft --title "Describe the reviewed change" --body-file artifacts/body.md
+gh pr checks "$PR" --watch
+python3 scripts/cloud.py check "$PR"
+```
+
+Use the returned PR number for PR. Inspect the workflow with gh run view on failure. For a confirmed runner allocation failure, follow [Hosted macOS capacity](#hosted-macos-capacity). Never compete with an active controller or exceed three total attempts, including manual runs. For other confirmed infrastructure failures use gh run rerun once on the same run ID. The macOS workflow downloads both artifacts into fresh runner storage and validates their contents, including XML, image differences, coverage, timings and the app digest. The check command requires the successful verification step for the exact merge SHA, run attempt and both live artifact IDs. Read the aggregate metrics in the Actions summary. On machines with download access, add `--download-again` for a second independent check of both archives. Hosted macOS remains mandatory, including snapshots and release-mode budgets. A local Linux run covers portable tooling only.
+
+Create a private artifacts/reviews.json object keyed by QA and Reviewer. Each value contains agent (distinct identifier), head and base (full reviewed SHAs), verdict and evidence (a concise finding). These are agent-reported records, not server authentication. Run the following only after updating the PR description and confirming the current checks. Readiness does not authorize merging.
+
+```sh
+python3 scripts/cloud.py ready "$PR" --reviews artifacts/reviews.json
+```
+
+If a task is interrupted, recheck the PR number, branch and base. Reacquire any missing reviews. Never rely on a cached report from an earlier attempt.

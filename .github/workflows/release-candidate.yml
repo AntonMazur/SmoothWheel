@@ -1,0 +1,49 @@
+name: Prepare release candidate
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Unpublished version X.Y.Z
+        required: true
+        type: string
+      commit:
+        description: Full main commit SHA to verify
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ inputs.version }}
+      REVISION: ${{ inputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify clean source and unused version
+        run: python3 scripts/verify-release.py "$VERSION" "$REVISION" --preflight
+      - name: Run full checks and build once
+        run: python3 scripts/ci.py
+      - name: Prepare and verify candidate without publishing
+        run: python3 scripts/verify-release.py "$VERSION" "$REVISION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmoothWheel-candidate-${{ github.sha }}
+          path: artifacts/candidate/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SmoothWheel-candidate-checks
+          path: |
+            artifacts/stages.json
+            artifacts/release-check.json
+            artifacts/tests/
+            artifacts/performance/
+            artifacts/coverage/summary.*
+          retention-days: 14

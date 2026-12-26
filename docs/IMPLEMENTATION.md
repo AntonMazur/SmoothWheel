@@ -4,7 +4,45 @@ Use this workflow to turn a feature request or bug report into a focused, review
 
 ## Default sequence
 
-**Brief → design with our system + architecture and measurement plan → user review → approval → implement within the project structure → measure and demonstrate → user accepts.** Publish only when requested. The design review is a real stop before implementation, not an update sent while implementation continues.
+The coordinator follows these steps locally and in Codex Cloud. Stop at the last authorized action. Keep plans, prompts, raw reports and private evidence local.
+
+1. **Plan and approve.** Inspect the tree. Define the cause, scope, architecture, tests and measurable acceptance criteria. Obtain explicit approval under the rules below. Ask a read-only Reviewer to check responsibilities, dependencies, SOLID, file placement and risks before implementation. Resolve findings first. Return material changes to the owner for approval.
+2. **Implement and verify.** Fetch and verify `origin/develop`, even when the checkout starts on `main`. Use an isolated task branch with a shared prefix of `feature/`, `fix/`, `ci/` or `performance/`. Add tests with the change. Run [applicable checks](TESTING.md) and record expected versus actual results. For documentation, inspect the diff, examples and links.
+3. **After implementation.** Run both reviews before demonstrating every change, including local work without a push. Require both reviews before each task push. Reuse pre-push verdicts only for unchanged inputs. Give two independent read-only Codex agents the same head, base, diff and evidence. QA checks criteria, regressions and missing tests. Reviewer checks the root cause, architecture, privacy and rollback. Require two PASS verdicts. When authorized, push only the task branch and open or reuse a draft PR targeting `develop`.
+4. **After CI.** Monitor GitHub Actions and inspect the current `macos` result. For full runs check the build, unit tests, UI snapshots, coverage, performance and artifacts. For a reduced run identify what was skipped. Give both agents the run link, tested revision and evidence for a fresh review. Record separate verdicts and risks in the PR.
+5. **Handle feedback.** Keep or return the PR to draft while evidence is missing, CI is pending or failed, an agent is blocked or discussions remain open. Correct the cause, verify the fix and respond to the finding before resolving its thread. A changed head or base invalidates prior reviews. Update the branch and repeat steps 2–4. Recheck new CI evidence after a rerun.
+6. **Hand off.** Demonstrate the result and mark Ready for Review only when the branch is current, CI succeeded, both agents passed on current evidence and all review conversations are resolved. Report the PR link, tested revision, evidence and remaining risks. Follow the [session handoffs](#session-handoffs) below.
+7. **Release separately.** When requested, prepare a candidate from the accepted `main` SHA. Run fresh QA and Reviewer checks against the exact build and SHA-256 manifest, including fixes-only releases. Obtain explicit approval before publishing the verified assets. Coordinate [GitHub Release, Homebrew and website](RELEASE.md) within the authorized scope.
+
+**Enforcement.** Both protected branches require a PR, an up-to-date branch, successful GitHub Actions `macos` and resolved review conversations for everyone, including administrators. Require success on the current revision for every required check. A missing, pending, failed, cancelled, skipped or stale result cannot authorize a merge. Codex coordinates agent reviews in-session, without paid API workflows or automatic GitHub Review. If interrupted, resume by checking the current head, base, run and evidence. Never infer agent approval from CI or silence.
+
+## Pull request metadata
+
+Before pushing an owner task, verify that `gh api user --jq .login` returns `AntonMazur`. GitHub records the account opening the PR as author. Use that account and assign it to the PR. Stop on an account mismatch. Preserve outside contributors’ authorship, existing labels and additional assignees.
+
+| Scope | Template | Label |
+| --- | --- | --- |
+| Release preparation on `ci/prepare-X-Y-Z` or promotion from develop to main | [Release](../.github/PULL_REQUEST_TEMPLATE/release.md) | `release` |
+| Only files under docs/ or the root README, CONTRIBUTING or CHANGELOG | [Documentation](../.github/PULL_REQUEST_TEMPLATE/documentation.md) | `documentation` |
+| Other changes | [Change](../.github/pull_request_template.md) | `bug` for fix/ branches, otherwise `enhancement` |
+
+For every new or reused PR, fill the applicable template with public results. Explain missing evidence, keep the headings and replace the prompts. Update the description after CI and reviews. For manual GitHub creation, copy the matching template or select it with `?template=documentation.md` or `?template=release.md` once deployed to the default branch. Set the label and assignee immediately. The label workflow also adds missing metadata using trusted base code. Check labels again after a scope change and remove obsolete ones manually.
+
+For CLI updates use `gh pr edit "$PR" --body-file artifacts/body.md`. A raw field containing an at-sign and a path posts the path literally. Read back `gh pr view "$PR" --json body,labels,author,assignees,headRefOid,baseRefOid` and compare with the intended text, account, label and reviewed revisions. Keep the PR in draft on a mismatch. The Cloud draft and ready commands perform metadata checks. The label workflow is separate from the required macOS check.
+
+## Session handoffs
+
+| Owner request | Codex work | Default stopping point |
+| --- | --- | --- |
+| Deliver a feature or fix | Open a draft into `develop`, wait for CI and run fresh QA and Reviewer checks. | Report Ready for Review and end the task. Features can accumulate in `develop`. |
+| Prepare a release | Review the complete delta, [prepare release metadata](RELEASE.md#release-handoffs) and open or reuse a draft from `develop` into `main`. Repeat steps 4–6 on this PR. | Stop at Ready for Review. Leave the merge to the owner. |
+| Verify the merged release | Confirm the promotion merged, identify its resulting `main` commit and verify the candidate with both agents. | Deliver the candidate report and stop before publication. |
+
+A task waits for CI while it runs. End at handoff without polling for a human merge. A manual merge does not wake Codex or start the next phase. Resume only on instruction and verify the remote state first.
+
+The owner may explicitly delegate a specific PR merge. Approval of a plan, a GitHub approval or a request to prepare a release alone grants no merge permission. Immediately recheck the PR, target, reviewed head and base SHAs, required checks, both verdicts and resolved conversations. If inputs changed, stop the merge, repeat verification and confirm authorization for the new revision. Use a normal merge guarded by the expected head SHA. Never bypass protection or enable auto-merge.
+
+“Merge this PR” ends after confirming the result. “Merge this promotion and verify the candidate” also authorizes the next verification phase. Neither authorizes publication.
 
 ## 1. Define the brief
 
@@ -19,7 +57,7 @@ Use existing context for routine decisions. Ask only when an unresolved product 
 
 ## 2. Create something reviewable
 
-For UI work, prepare a visual mockup, annotated screenshot, or isolated interactive prototype showing the affected screen or flow. Include important states such as enabled/disabled, empty/populated, errors, and permission setup when relevant. Use the existing [Soft Form design system](../design/README.md) as the source of truth, including `design/tokens/soft-form.json`, generated `Sources/SmoothWheelAppCore/DesignTokens.swift`, and reusable controls in `Sources/SmoothWheelAppCore/DesignSystem.swift`. List the existing tokens/components used. Reuse established typography, spacing, colors, surfaces, and interactions instead of creating a separate style for each feature. If the system lacks a needed pattern, show the proposed extension for approval and add it to the shared system after approval. A prose description alone is insufficient when appearance is the decision being reviewed.
+For UI work, prepare a visual mockup, annotated screenshot, or isolated interactive prototype showing the affected screen or flow. Include important states such as enabled/disabled, empty/populated, errors, and permission setup when relevant. Use the existing [Soft Form design system](../design/README.md) as the source of truth, including `design/tokens/soft-form.json`, generated `Sources/SmoothWheelAppCore/Design/DesignTokens.swift`, and reusable controls in `Sources/SmoothWheelAppCore/Design/DesignSystem.swift`. List the existing tokens/components used. Reuse established typography, spacing, colors, surfaces, and interactions instead of creating a separate style for each feature. If the system lacks a needed pattern, show the proposed extension for approval and add it to the shared system after approval. A prose description alone is insufficient when appearance is the decision being reviewed.
 
 For a nonvisual feature, prepare a behavior and technical proposal: input/output examples, user-visible effects, relevant settings/defaults, affected modules, failure/fallback behavior, and how it will be measured or tested. An engine feature does not need an invented visual mockup.
 
@@ -113,3 +151,11 @@ A feature can be implemented while physical validation or publication remains pe
 ## 7. Publish when requested
 
 Final feature acceptance is not by itself a release request. When publication is requested, follow RELEASE.md. Building a ZIP is not a GitHub release. Keep existing release assets immutable, publish only reviewed public files, and coordinate the app download, developer-maintained tap, and separate website within the requested scope. Do not claim notarization or silently buy a membership; the current free distribution uses ad-hoc signing and documents first-launch approval.
+
+## Codex Cloud
+
+Start with [Cloud commands](TESTING.md#cloud-commands). Verify the repository and both agent capabilities. Prepare a private plan from the template and obtain explicit approval. Only then implement, test, inspect the public diff, commit and request two independent read-only reviews of the same head and base. QA checks criteria, failures and evidence. Reviewer checks cause, architecture, privacy and neighboring regressions. Keep private plans, prompts and raw outputs off GitHub.
+
+Open or reuse one draft for macOS evidence. Remain in this session to monitor the run. Inspect failures and correct the cause with a regression test. After three unsuccessful code corrections, stop with the diagnosis. For unassigned macOS runners follow [Hosted macOS capacity](TESTING.md#hosted-macos-capacity). Leave retries to the active controller. Count manual retries toward the three-attempt limit. Retry other confirmed infrastructure failures once. Never retry just because the run is queued. A changed base requires incorporating the new develop revision and checking the resulting commit again. Never weaken checks or regenerate baselines to pass.
+
+Give the current Actions evidence to both reviewers. Record real verdicts only. Update the PR summary with the run link, SHA, aggregate measurements and open risks. Mark ready only after the final check and two independent PASS verdicts. Return the PR to the owner. No automatic merge or publication.

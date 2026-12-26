@@ -2,8 +2,18 @@
 
 These rules apply throughout this repository. Follow the user's authorized scope; a feature request does not by itself request installation, a public release, or website changes.
 
+## Required development workflow
+
+- Follow the [delivery sequence](docs/IMPLEMENTATION.md#default-sequence) locally and in Codex Cloud. After proposal approval, have a read-only Reviewer check the architecture before implementation. Resolve blockers first. Use the small-change path only within approved scope.
+- Start tasks from verified origin/develop. Implement and test the cause in its owning layer. After every implementation, before demonstration or push, even for local-only work, launch separate read-only QA and Reviewer agents on the same revision. Require two PASS verdicts. Review agents must not delegate further.
+- For every PR creation and update, [fill the matching template](docs/IMPLEMENTATION.md#pull-request-metadata) and apply its label. Use AntonMazur as author and assignee for owner tasks. Verify the authenticated account before pushing, then read back the saved description, label, author and assignee. Preserve other contributors' work.
+- When authorized, push the task branch and open or reuse a draft PR into develop. After successful macos CI, run both agents again with current evidence. Repeat the checks for a develop → main promotion PR. Codex coordinates agent reviews. GitHub Actions runs CI.
+- Keep the PR in draft for missing, stale or failed checks or unresolved discussions. Fix findings and repeat verification and both reviews for changed inputs. Report both verdicts and gaps. Never substitute CI, self-review or a waiver for either agent.
+- Follow the [handoff rules](docs/IMPLEMENTATION.md#session-handoffs). Mark each qualifying PR Ready for Review, report its link and stop without waiting for a human merge. A manual merge does not resume Codex. Accumulate features in develop until release preparation is requested.
+- The owner controls each merge. Merge only on explicit delegation for the specific reviewed PR after rechecking head, base and all gates. All required checks must succeed on the current revision before merge, including for administrators. Never enable auto-merge or use the administrative bypass. Continue after merging only when instructed.
+- Preparing a release means reviewing the accumulated changes, version, build and changelog and preparing a separate draft from develop to main. On request after merge, verify the actual main SHA, build the candidate and run fresh QA and Reviewer reviews. Report hashes and gaps. Require separate explicit approval to publish.
+
 ## Start here
-- Follow [the implementation workflow](docs/IMPLEMENTATION.md): brief → design/proposal → user review → explicit approval → implementation → verification and demo → acceptance. Use its small-change path only within already approved scope.
 - Create or update a plan from [the feature template](docs/plans/TEMPLATE.md) for new features and nontrivial behavior/design changes. Maintain one plan per change and record the reviewed proposal and approval.
 - Inspect the working tree first. Preserve unrelated edits and keep each change focused. Use graft when available; otherwise use targeted searches and reads.
 - Define measurable acceptance criteria before implementation: metric or observable assertion, baseline, target/tolerance, method, and evidence artifact. Record actual results against those criteria; a test-pass count alone is insufficient.
@@ -25,7 +35,7 @@ These rules apply throughout this repository. Follow the user's authorized scope
 
 ## UI, settings, and privacy
 - Design from the existing [Soft Form system](design/README.md): reuse its tokens, typography, spacing, surfaces, and controls in mockups and production. Identify reused components in the proposal. Review a proposed system extension before introducing new styles; preserve native controls and accessibility preferences.
-- Edit `design/tokens/soft-form.json` and run `python3 scripts/generate-design-tokens.py` for token changes; do not hand-edit generated `Sources/SmoothWheelAppCore/DesignTokens.swift`.
+- Edit `design/tokens/soft-form.json` and run `python3 scripts/generate-design-tokens.py` for token changes; do not hand-edit generated `Sources/SmoothWheelAppCore/Design/DesignTokens.swift`.
 - Define defaults, validation, compatibility with saved settings, and rollback behavior when introducing state. Preserve user preferences during development checks.
 - Keep the app local and free of unrequested telemetry. Diagnostics are opt-in; publish only reviewed aggregate data, never private content, process/app histories, credentials, or raw recordings.
 
@@ -40,3 +50,7 @@ These rules apply throughout this repository. Follow the user's authorized scope
 - Follow [RELEASE.md](docs/RELEASE.md) when a release is requested. Use immutable versioned artifacts and update checksums and the developer Homebrew tap together.
 - The current distribution is ad-hoc signed and not notarized. No paid Developer Program membership is assumed. Do not disable Gatekeeper, strip quarantine, or describe a successful signature check as notarization.
 - The public app, private `SmoothWheel-Web` repository, and public `AntonMazur/homebrew-tap` are separate projects. Record cross-repository follow-ups without copying private website files into this repository.
+
+## Codex Cloud
+- Use the [Cloud procedure](docs/IMPLEMENTATION.md#codex-cloud) in a clean checkout. Fetch and verify origin/develop even if the environment starts on main. Open task PRs against develop only. Stop at Ready for Review. Any merge requires a separate, explicit owner delegation for that PR and the checks in the [handoff rules](docs/IMPLEMENTATION.md#session-handoffs). Never enable auto-merge, publish, or change branch protection as part of this flow.
+- Keep the proposal private until reviewed. Wait for explicit approval before implementation. Before any push, run independent QA and Reviewer agents on the same commit. Keep a draft while macOS evidence or a verdict is pending. After every change, obtain both reviews again. A missing agent, inaccessible evidence or stale SHA blocks readiness.

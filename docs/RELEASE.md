@@ -2,6 +2,14 @@
 
 The public source repository is https://github.com/AntonMazur/SmoothWheel. SmoothWheel distributes ad-hoc-signed Apple Silicon builds.
 
+## Release handoffs
+
+1. On a preparation request, fetch both branches and review all accumulated changes since the last release and the full `main...develop` diff. If `develop` lacks commits from `main`, synchronize through a separately reviewed PR first. Check the intended scope again after any branch change.
+2. Choose the version using the rules below, increment the build in `build.sh` and prepare `CHANGELOG.md`. Deliver any metadata edits through a task PR into `develop`. Stop at its handoff unless explicitly authorized to merge and continue.
+3. Once the metadata is present, open a draft `develop` → `main` PR when authorized. Wait for current CI, obtain fresh QA and Reviewer verdicts and apply all [handoff rules](IMPLEMENTATION.md#session-handoffs). Route fixes through `develop` and recheck the promotion. Stop at Ready for Review by default.
+4. After a manual merge and a new request, or an explicitly delegated merge with instructions to continue, verify the merged PR and resulting commit on `main`. If the branch advanced, confirm the intended revision before building. Use that exact commit for the candidate, never a PR test merge.
+5. Run independent QA and Reviewer checks on the exact candidate and full release delta. Report both verdicts, version, build, commit, CI, artifacts, SHA-256 verification and outstanding physical checks. Require two fresh PASS verdicts and separate owner approval for those bytes before publishing to GitHub or updating Homebrew and the website. A rebuild invalidates the prior reviews and approval.
+
 ## Versioning
 
 - Increment `X` in `X.Y.N` for a major product milestone or breaking change. Reset `Y` and `N` to zero.
@@ -28,3 +36,20 @@ Keep the architecture, minimum macOS, signing status, and first-launch caveats c
 Run `./scripts/measure-engine.sh` as well as the functional/UI checks. Export the public allowlist with `python3 scripts/export-public-metrics.py --version <version>`. Add `--runtime-report <local-report.json>` when a matching physical-wheel session is available. Review `docs/metrics/v<version>.json` before publication. The export includes aggregate timings, coverage and methodology. It excludes raw app routing, PIDs, note contents, recordings, credentials and local paths. Keep the source session immutable while preparing the release. Compare performance only across matched runs.
 
 Publish the verified app ZIP, source ZIP, aggregate metrics JSON and SHA-256 manifest at an immutable version tag. Check the uploaded asset hash, update the Homebrew cask’s version/checksum and the separately maintained website download, and verify both public download paths. Preserve older release assets.
+
+## Read-only candidate rehearsal
+
+Confirm that the reviewed version, build and first changelog heading are already present on the merged revision. Dispatch **Prepare release candidate** on main with the exact full SHA and unused X.Y.Z. The workflow has read-only repository access. It creates no tags or releases. The local equivalent requires a clean full checkout with current tags on an Apple Silicon Mac running macOS 26.
+
+```sh
+set -e
+version=0.5.1  # replace with the reviewed, untagged version
+revision=$(git rev-parse HEAD)
+python3 scripts/verify-release.py "$version" "$revision" --preflight
+python3 scripts/ci.py
+python3 scripts/verify-release.py "$version" "$revision"
+```
+
+Use a fresh checkout for a new rehearsal. An existing candidate is never overwritten. The scripts compare the version and build to the latest numeric release tag in the checkout, check the extracted app and its ad-hoc signature, verify tracked source contents and stage aggregate metrics. Source packaging excludes local plans except the template. Review all tracked public inputs before inclusion. The ZIP, source ZIP, versioned JSON and SHA256SUMS appear in `artifacts/candidate/` only after verification. The separate `artifacts/release-check.json` identifies the revision and hashes. Review the archive and metrics before any distribution. This rehearsal does not establish notarization, first launch, physical-wheel validation or Homebrew installation and upgrade behavior.
+
+Publication still needs explicit authorization. Recheck remote tag availability and the reviewed hashes before promoting the same bytes. Verify downloaded assets before coordinating the tap and site. If a downstream step fails, preserve the published assets and resume the incomplete steps only.

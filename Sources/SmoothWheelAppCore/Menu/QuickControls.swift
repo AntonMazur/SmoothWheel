@@ -24,16 +24,13 @@ extension AppDelegate {
 
     func rebuildPresetMenu() {
         presetMenu.removeAllItems()
-        let selected = presetStore.activePreset
-        let builtIn = ScrollPreset.matching(speed: engine.speed, smoothing: engine.smoothing)
+        let selection = presetSelection
         for preset in ScrollPreset.allCases {
-            addPreset(title: preset.rawValue, value: preset, selected: selected == nil && preset == builtIn)
+            addPreset(title: preset.rawValue, value: preset, selected: preset == selection.builtIn)
         }
-        if !presetStore.presets.isEmpty { presetMenu.addItem(.separator()) }
-        for preset in presetStore.presets {
-            let active = selected?.id == preset.id
-            let modified = active && configuration != preset.configuration
-            addPreset(title: preset.name + (modified ? " — Modified" : ""), value: preset.id, selected: active)
+        if !selection.presets.isEmpty { presetMenu.addItem(.separator()) }
+        for preset in selection.presets {
+            addPreset(title: selection.title(for: preset), value: preset.id, selected: selection.activeID == preset.id)
         }
     }
 

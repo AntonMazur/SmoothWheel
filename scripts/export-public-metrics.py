@@ -4,10 +4,13 @@ import argparse
 from datetime import datetime
 import json
 import platform
+import re
 from pathlib import Path
 import subprocess
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
+
+from coverage_paths import file_coverage
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_FIELDS = [
@@ -29,8 +32,11 @@ def test_count(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', required=True)
+    parser.add_argument('--output-dir', type=Path, default=ROOT / 'docs/metrics')
     parser.add_argument('--runtime-report', type=Path, help='Optional matching physical-wheel session')
     args = parser.parse_args()
+    if not re.fullmatch(r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}', args.version):
+        parser.error('Expected X.Y.Z')
     coverage = json.loads((ROOT / 'artifacts/coverage/summary.json').read_text())
     timings = json.loads((ROOT / 'artifacts/performance/callbacks.json').read_text())
     presets = json.loads((ROOT / 'artifacts/performance/saved-presets.json').read_text())
@@ -45,15 +51,18 @@ def main():
             'xcode': subprocess.check_output(['xcodebuild', '-version'], text=True).strip().splitlines()[0],
         },
         'releaseMicrobenchmark': {
-            'paths': timings,
+            'paths': {
+                path: {key: timings[path][key] for key in ('samples', 'p50Ms', 'p95Ms', 'maximumMs')}
+                for path in ('nativeCallback', 'smoothCallback', 'backgroundRendererCallback', 'frameEmission')
+            },
             'scope': 'Optimized local coordinator with cached identities and captured output; excludes global event posting, physical input, and external-app rendering.',
             'p95BudgetMs': 2,
         },
         'validation': {
-            'functionalTestsPassed': test_count('functional'), 'uiTestsPassed': test_count('ui'),
+            'functionalTestsPassed': test_count('functional') + test_count('routing'), 'uiTestsPassed': test_count('ui') + test_count('snapshots'),
             'uiSnapshotStates': len(list((ROOT / 'Tests/SmoothWheelAppCoreTests/Snapshots').glob('*.png'))),
             'productionModuleLineCoverage': coverage['modules'],
-            'coordinatorLineCoverage': coverage['files']['Sources/SmoothWheelAppCore/ScrollEngine.swift'],
+            'coordinatorLineCoverage': file_coverage(coverage['files'], 'ScrollEngine.swift'),
             'scope': 'Coverage is line execution, not branch completeness; permission, tap installation and external-app rendering require live validation. Unlinked sources are counted as uncovered source lines.',
         },
         'presetApplication': {
@@ -79,10 +88,10 @@ def main():
             'scope': 'One physical Razer-wheel session. External-app presentation is outside this measurement.',
             'pointerMetricScope': 'Distance between event position and a cursor read immediately before posting; includes cursor movement between reads.',
         }
-    destination = ROOT / 'docs/metrics' / f'v{args.version}.json'
+    destination = args.output_dir / f'v{args.version}.json'
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
-    print(f'Exported aggregate public metrics: {destination.relative_to(ROOT)}')
+    print(f'Exported aggregate public metrics: {destination}')
 
 
 if __name__ == '__main__':
