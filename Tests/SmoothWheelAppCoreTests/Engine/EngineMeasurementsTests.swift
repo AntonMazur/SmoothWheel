@@ -14,13 +14,18 @@ import Testing
     let wheel = try #require(CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 2, wheel1: -3, wheel2: 0, wheel3: 0))
     wheel.location = CGPoint(x: 200, y: 200)
     var reports: [String: [String: Double]] = [:]
-    for (name, owner) in [("nativeCallback", "excluded.chat"), ("smoothCallback", "other.window"), ("backgroundRendererCallback", "background.renderer")] {
+    for (name, owner) in [("nativeCallback", "excluded.chat"), ("smoothCallback", "other.window"), ("backgroundRendererCallback", "background.renderer"), ("assignedCallback", "other.window")] {
         let target = ScrollTargetResolver { _ in
             ScrollTarget(owner: owner, bounds: CGRect(x: -10000, y: -10000, width: 20000, height: 20000))
         }
         let engine = ScrollEngine(targets: target, uptime: { now }, postEvent: { _ in posted += 1 }, recipientOwner: registry.owner(for:))
         defer { engine.stop() }
-        engine.excluded = ["excluded.chat"]; engine.enabled = true
+        if name == "assignedCallback" {
+            engine.appConfigurations = [owner: ScrollConfiguration(speed: 1.6, smoothing: 0.8, reversed: true)]
+        } else {
+            engine.excluded = ["excluded.chat"]
+        }
+        engine.enabled = true
         try #require(await eventually { target.target(at: wheel.location) != nil })
         wheel.setIntegerValueField(.eventTargetUnixProcessID, value: name == "nativeCallback" ? 101 : (name == "backgroundRendererCallback" ? 909 : 202))
         now += 1

@@ -26,6 +26,7 @@ struct SettingsSnapshotTests {
         let scenarios: [(String, Int, Bool, Bool, Bool)] = [
             ("paused-light", 0, false, false, false), ("active-light", 0, false, true, false),
             ("active-dark", 0, true, true, false), ("exclusions-empty-light", 1, false, true, false),
+            ("app-add-light", 1, false, true, false), ("app-add-dark", 1, true, true, false),
             ("exclusions-populated-light", 1, false, true, true), ("exclusions-populated-dark", 1, true, true, true),
             ("playground-light", 2, false, true, false), ("playground-dark", 2, true, true, false)
         ]
@@ -41,6 +42,11 @@ struct SettingsSnapshotTests {
             engine.enabled = active
             if populated { engine.excluded = ["test.excluded.chat", "test.excluded.game"] }
             let coordinator = AppDelegate(engine: engine, defaults: defaults)
+            if populated {
+                try coordinator.setAppChoice(.builtIn(.relaxed), for: "test.browser")
+                let reading = try coordinator.savePreset(name: "Reading")
+                try coordinator.setAppChoice(.saved(reading.id), for: "test.reader")
+            }
             let controller = SettingsWindowController(coordinator: coordinator, permissionGranted: { active }, resourceURL: {
                 repositoryRoot.appendingPathComponent("Resources/\($0).png")
             }, allowsDecorativeBackground: { true }, reduceMotion: { true })
@@ -48,7 +54,14 @@ struct SettingsSnapshotTests {
             defer { window.close(); engine.stop() }
             let appearance = try #require(NSAppearance(named: dark ? .darkAqua : .aqua))
             window.appearance = appearance
+            coordinator.settings = controller
             controller.select(page); controller.synchronizeControls()
+            if name.hasPrefix("app-add") {
+                controller.showAppChoice(id: "test.browser", name: "Example Browser")
+                let editor = try #require(controller.presetPresentation as? AppChoiceController)
+                editor.picker.onSelect?(.builtIn(.relaxed))
+                window.makeFirstResponder(nil)
+            }
             let root = try #require(window.contentView)
             window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
             window.orderBack(nil)
@@ -76,7 +89,7 @@ struct SettingsSnapshotTests {
             if page == 0 && active {
                 let tabs = try #require(root.accessibilityChildren()?.first as? PresetControl)
                 let choices = try #require(tabs.accessibilityChildren() as? [DesignButton])
-                let tab = try #require(choices.first { $0.title == "App exclusions" })
+                let tab = try #require(choices.first { $0.title == "Per app" })
                 let colors = try verifyPointerFill(tab, in: appearance, resting: .clear)
                 #expect(tabs.selectedIndex == 0 && choices.filter(\.selected).count == 1)
                 tabs.selectedIndex = 1

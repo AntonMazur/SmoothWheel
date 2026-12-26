@@ -1,5 +1,5 @@
 /// Shared preset definitions for controls, matching, and default settings.
-public enum ScrollPreset: String, CaseIterable, Sendable {
+public enum ScrollPreset: String, CaseIterable, Sendable, Codable {
     case precise = "Precise"
     case balanced = "Balanced"
     case relaxed = "Relaxed"

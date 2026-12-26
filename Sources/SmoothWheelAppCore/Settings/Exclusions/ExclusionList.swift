@@ -4,6 +4,7 @@ import AppKit
     private let exclusionList = NSStackView()
     let scrollView = NSScrollView()
     private var exclusionRows: [String: NSView] = [:]
+    private(set) var pickers: [String: AppChoiceButton] = [:]
     private var exclusionPlaceholder: [NSView] = []
 
     init() {
@@ -23,7 +24,13 @@ import AppKit
         return id
     }
 
-    func reload(ids: [String], animated: Bool, motion: SettingsMotion, target: AnyObject, action: Selector) {
+    func reload(choices: [String: AppScrollChoice], presets: [SavedScrollPreset], editable: Bool,
+                animated: Bool, motion: SettingsMotion, target: AnyObject, action: Selector,
+                change: @escaping (String, AppScrollChoice) -> Void) {
+        let ids = choices.keys.sorted()
+        for (id, picker) in pickers {
+            if let choice = choices[id] { picker.configure(choice, presets: presets) }
+        }
         let shouldAnimate = animated && motion.allowsMotion(in: exclusionList)
         let removed = Set(exclusionRows.keys).subtracting(ids)
         let added = ids.filter { exclusionRows[$0] == nil }
@@ -37,6 +44,7 @@ import AppKit
             exclusionRows[id].map { oldViewport.intersects($0.frame) } ?? false
         } : nil
         for id in removed {
+            pickers.removeValue(forKey: id)
             if let row = exclusionRows.removeValue(forKey: id) {
                 exclusionList.removeArrangedSubview(row)
                 if id == departingID { motion.retireRow(row, in: scrollView) }
@@ -50,16 +58,40 @@ import AppKit
             }
             exclusionPlaceholder.removeAll()
         } else if exclusionPlaceholder.isEmpty {
-            exclusionPlaceholder = [SettingsLayout.text("No exceptions yet.", weight: .semibold),
-                SettingsLayout.text("Smoothing is available in every app unless you add it here.", size: 13, secondary: true)]
+            exclusionPlaceholder = [SettingsLayout.text("No apps added.", weight: .semibold),
+                SettingsLayout.text("All apps use your global scrolling settings.", size: 13, secondary: true)]
             for view in exclusionPlaceholder { exclusionList.addArrangedSubview(view) }
         }
         for (index, id) in ids.enumerated() where exclusionRows[id] == nil {
             let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.deletingPathExtension().lastPathComponent ?? id
             let remove = DesignButton("Remove", target: target, action: action)
-            remove.identifier = NSUserInterfaceItemIdentifier(id); remove.setAccessibilityLabel("Remove \(name) from exclusions")
-            let labels = SettingsLayout.stack([SettingsLayout.text(name, weight: .semibold), SettingsLayout.text(id, size: 11, secondary: true)], spacing: 4)
-            let line = SettingsLayout.stack([labels, NSView(), remove], spacing: 10, horizontal: true)
+            remove.identifier = NSUserInterfaceItemIdentifier(id)
+            remove.setAccessibilityLabel("Remove scrolling rule for \(name)")
+            remove.isEnabled = editable
+            remove.setContentCompressionResistancePriority(.required, for: .horizontal)
+            remove.setContentHuggingPriority(.required, for: .horizontal)
+            let picker = AppChoiceButton(id: id, name: name)
+            picker.configure(choices[id] ?? .global, presets: presets)
+            picker.isEnabled = editable
+            picker.widthAnchor.constraint(equalToConstant: 168).isActive = true
+            picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            picker.onSelect = { [weak self, weak picker] choice in
+                guard let picker, self?.pickers[id] === picker else { return }
+                change(id, choice)
+            }
+            pickers[id] = picker
+            let title = SettingsLayout.text(name, weight: .semibold)
+            let subtitle = SettingsLayout.text(id, size: 11, secondary: true)
+            let labels = SettingsLayout.stack([title, subtitle], spacing: 4)
+            for field in [title, subtitle] {
+                field.maximumNumberOfLines = 1
+                field.lineBreakMode = .byTruncatingTail
+                field.toolTip = field.stringValue
+                field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+                field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+                SettingsLayout.fullWidth(field, in: labels)
+            }
+            let line = SettingsLayout.stack([labels, picker, remove], spacing: 10, horizontal: true)
             exclusionList.insertArrangedSubview(line, at: index)
             exclusionRows[id] = line
             SettingsLayout.fullWidth(line, in: exclusionList)

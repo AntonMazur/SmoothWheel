@@ -108,3 +108,87 @@ private final class TestShortcut: SmoothingShortcut {
     #expect(throws: Error.self) { try check("v1.0.0", draft: true) }
     #expect(throws: Error.self) { try check("v1.0.0", prerelease: true) }
 }
+
+@Test @MainActor func activeAppMenuAndSettingsShareOneAssignment() throws {
+    _ = NSApplication.shared
+    let (suite, defaults) = try presetDefaults()
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let engine = ScrollEngine(targets: ReplayTarget(), uptime: { 1 }, postEvent: { _ in })
+    let app = AppDelegate(engine: engine, defaults: defaults)
+    app.loadSettings()
+    let saved = try app.savePreset(name: "Reading")
+    engine.speed = 2
+    let global = app.configuration
+    let settings = SettingsWindowController(coordinator: app, permissionGranted: { true }, reduceMotion: { true })
+    app.settings = settings
+    let window = try #require(settings.window)
+    defer { window.close(); engine.stop() }
+    settings.select(1)
+    let root = try #require(window.contentView)
+    func buttons(_ view: NSView) -> [NSButton] {
+        if let button = view as? NSButton { return [button] }
+        return view.subviews.flatMap(buttons)
+    }
+    app.rebuildAppMenu(id: nil, name: nil)
+    #expect(!app.appMenuItem.isEnabled && app.appMenuItem.submenu == nil)
+    app.rebuildAppMenu(id: "test.reader", name: "Reader")
+    let menu = try #require(app.appMenuItem.submenu)
+    #expect(app.appMenuItem.title == "Reader")
+    #expect(menu.items.filter { !$0.isSeparatorItem }.map(\.title) ==
+            ["Use Global Settings", "Native Scrolling", "Precise", "Balanced", "Relaxed", "Reading"])
+    #expect(menu.items.filter { $0.state == .on }.map(\.title) == ["Use Global Settings"])
+    menu.performActionForItem(at: menu.indexOfItem(withTitle: "Reading"))
+    #expect(app.appChoices == ["test.reader": .saved(saved.id)])
+    let picker = try #require(buttons(root).compactMap { $0 as? AppChoiceButton }.first)
+    #expect(picker.title == "Reading")
+    app.rebuildAppMenu(id: "test.sheet", name: "Sheet")
+    menu.performActionForItem(at: menu.indexOfItem(withTitle: "Native Scrolling"))
+    #expect(app.appChoices == ["test.reader": .saved(saved.id)])
+    let rowMenu = AppScrollMenu.make(for: "test.reader", selected: .saved(saved.id), presets: [saved],
+                                     includeGlobal: false, target: picker, action: #selector(AppChoiceButton.selectChoice(_:)))
+    rowMenu.performActionForItem(at: rowMenu.indexOfItem(withTitle: "Relaxed"))
+    #expect(picker.title == "Relaxed")
+    app.rebuildAppMenu(id: "test.reader", name: "Reader")
+    let updated = try #require(app.appMenuItem.submenu)
+    #expect(updated.items.filter { $0.state == .on }.map(\.title) == ["Relaxed"])
+    updated.performActionForItem(at: updated.indexOfItem(withTitle: "Native Scrolling"))
+    #expect(picker.title == "Native scrolling" && engine.excluded == ["test.reader"])
+    updated.performActionForItem(at: updated.indexOfItem(withTitle: "Use Global Settings"))
+    #expect(engine.excluded.isEmpty && app.appChoices.isEmpty)
+    #expect(app.configuration == global && app.presetStore.activeID == saved.id && !engine.enabled)
+    let collision = try app.savePreset(name: "Native scrolling")
+    #expect(AppScrollChoice.saved(collision.id).title(in: [collision]) == "Native scrolling (saved)")
+
+    settings.showAppChoice(id: "test.reader", name: "Reader")
+    let edit = try #require(settings.presetPresentation as? AppChoiceController)
+    edit.picker.onSelect?(.saved(saved.id))
+    edit.cancelOperation(nil)
+    edit.confirm.performClick(nil)
+    #expect(app.appChoices.isEmpty)
+    settings.showAppChoice(id: "test.reader", name: "Reader")
+    let add = try #require(settings.presetPresentation as? AppChoiceController)
+    add.picker.onSelect?(.saved(saved.id))
+    add.confirm.performClick(nil)
+    #expect(app.appChoices == ["test.reader": .saved(saved.id)])
+    settings.showAppChoice(id: "test.reader", name: "Reader")
+    let duplicate = try #require(settings.presetPresentation as? AppChoiceController)
+    #expect(duplicate.confirm.title == "Update" && duplicate.picker.title == "Reading")
+    duplicate.picker.onSelect?(.builtIn(.precise))
+    duplicate.confirm.performClick(nil)
+    #expect(app.appChoices == ["test.reader": .builtIn(.precise)])
+    let remove = try #require(buttons(root).first { $0.title == "Remove" && $0.identifier?.rawValue == "test.reader" })
+    remove.performClick(nil)
+    #expect(app.appChoices.isEmpty)
+    #expect(window.firstResponder === buttons(root).first { $0.title == "Add an application…" })
+
+    let longName = String(repeating: "W", count: 40)
+    let longID = "test." + longName
+    let long = try app.savePreset(name: longName)
+    try app.setAppChoice(.saved(long.id), for: longID)
+    root.layoutSubtreeIfNeeded()
+    let longPicker = try #require(buttons(root).compactMap { $0 as? AppChoiceButton }.first)
+    #expect(longPicker.toolTip == longName && longPicker.frame.width == 168)
+    let confirmation = PresetDeleteController(name: longName, affectedApps: 1)
+    #expect(confirmation.question.contains("1 app will use global settings."))
+    #expect(confirmation.view.bounds.contains(confirmation.delete.frame))
+}

@@ -16,10 +16,10 @@ import ScrollCore
     var smoothingEnabled: Bool { get }
     var configuration: ScrollConfiguration { get }
     var presetTitle: String { get }
-    var excludedIDs: Set<String> { get }
+    var appChoices: [String: AppScrollChoice] { get }
+    var assignmentsUnreadable: Bool { get }
     func changeSettings(_ value: ScrollConfiguration)
-    func insertExclusion(_ id: String)
-    func removeExclusion(_ id: String)
+    func setAppChoice(_ choice: AppScrollChoice, for id: String) throws
     func editPreset(renaming id: UUID?) -> PresetEdit
     func deletePreset(_ id: UUID) throws
     func resetPresets() throws

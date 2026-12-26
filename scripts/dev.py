@@ -19,7 +19,7 @@ import plan
 
 REVIEW = Path('artifacts/review')
 SNAPSHOTS = Path('Tests/SmoothWheelAppCoreTests/Snapshots')
-TIMINGS = ('nativeCallback', 'smoothCallback', 'backgroundRendererCallback', 'frameEmission')
+TIMINGS = ('nativeCallback', 'smoothCallback', 'backgroundRendererCallback', 'assignedCallback', 'frameEmission')
 COVERAGE = ('ScrollCore', 'ScrollEvents', 'ScrollTiming', 'SmoothWheelAppCore')
 FILES = tuple(APP_FILES)
 

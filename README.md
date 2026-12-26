@@ -62,17 +62,17 @@ If one click takes you too far, lower **Scroll speed**. If the page keeps moving
   <tr>
     <th align="center">Tune the wheel</th>
     <th align="center">Switch presets</th>
-    <th align="center">Exclude apps</th>
+    <th align="center">Customize each app</th>
   </tr>
   <tr>
     <td align="center"><img src="Tests/SmoothWheelAppCoreTests/Snapshots/settings-active-light.png" alt="SmoothWheel scrolling settings with a preset picker, speed and smoothing controls, and reverse direction" width="280" /></td>
     <td align="center"><img src="Tests/SmoothWheelAppCoreTests/Snapshots/presets-selected-light.png" alt="Presets picker with built-in options and the saved presets Reading and Work" width="280" /></td>
-    <td align="center"><img src="Tests/SmoothWheelAppCoreTests/Snapshots/settings-exclusions-populated-light.png" alt="SmoothWheel app exclusions screen for choosing applications that keep their original scrolling" width="280" /></td>
+    <td align="center"><img src="Tests/SmoothWheelAppCoreTests/Snapshots/settings-exclusions-populated-light.png" alt="Per-app scrolling with assigned presets and native scrolling" width="280" /></td>
   </tr>
   <tr>
     <td align="center">Adjust speed, smoothing, and direction.</td>
     <td align="center">Keep separate settings for reading and work.</td>
-    <td align="center">Keep native scrolling in apps you choose.</td>
+    <td align="center">Choose a preset or native scrolling for each app.</td>
   </tr>
 </table>
 
@@ -80,14 +80,22 @@ If one click takes you too far, lower **Scroll speed**. If the page keeps moving
 
 ### Save a setup for each task
 
-Try a longer glide for reading and a quicker stop for spreadsheets. Choose **Preset → Save** to name each setup, then switch between them from **Presets** in the menu bar. Each preset remembers speed, smoothing and direction. Your app exclusions stay the same.
+Try a longer glide for reading and a quicker stop for spreadsheets. Choose **Preset → Save** to name each setup, then switch between them from **Presets** in the menu bar. Each preset remembers speed, smoothing and direction. Your per-app choices stay the same.
 
 If you see **Modified**, select the preset again to restore it or choose **Save** to keep the changes under a new name. **Manage presets** lets you rename or delete saved presets. You can save up to 50 on your Mac, each with a unique name of 1–40 characters. Resetting scrolling settings keeps your library.
+
+### Choose a preset for one app
+
+Bring the app to the front, click the SmoothWheel menu bar icon and open the submenu named after the app. Choose a built-in or saved preset, **Native Scrolling** to bypass SmoothWheel, or **Use Global Settings** to remove the rule. The separate **Presets** menu still changes the global setting.
+
+In **Settings → Per app**, use **Add an application…** to choose an app even when it’s closed. Change a row’s preset directly or choose **Remove** to return to your global settings. Existing exclusions appear as **Native scrolling**.
+
+Built-in presets follow your global direction. Saved presets use their own direction and keep working when renamed. Deleting a preset returns its apps to global settings. Rules follow the app receiving the scroll, even in a background window. A document renderer with its own bundle ID can receive a different rule.
 
 ### Take a break from smoothing
 
 • One scroll · Hold **Option** while scrolling.<br />
-• One app · Add it to **App exclusions**.<br />
+• One app · Choose **Native scrolling** under **Per app**.<br />
 • All apps · Choose **Pause Smoothing** or press **Control–Option–Command–S**. Repeat to resume.
 
 [Version history](https://smoothwheel.app/whats-new/) · [Installation, updates and removal](docs/INSTALL.md)

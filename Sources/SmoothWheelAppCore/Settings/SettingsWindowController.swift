@@ -12,7 +12,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let controls = SettingsPages()
     private var pages: [SettingsSurface] = []
     private var selectedPage: Int?
-    private let navigation = PresetControl(labels: ["Scrolling", "App exclusions", "Playground"], raisedSelection: true)
+    private let navigation = PresetControl(labels: ["Scrolling", "Per app", "Playground"], raisedSelection: true)
     private(set) var presetPresentation: NSViewController?
     private(set) var presetManager: PresetManagerController?
     private var presetOverlay: PresetOverlay?
@@ -118,7 +118,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
     @objc private func navigate() {
         guard !(presetPresentation?.view is DesignAlertPanel) else {
-            navigation.selectedIndex = 0
+            navigation.selectedIndex = selectedPage ?? 0
             return
         }
         select(navigation.selectedIndex)
@@ -364,7 +364,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         guard let window, window.attachedSheet == nil, presetPresentation == nil,
               presetManager != nil,
               let preset = coordinator.presetSelection.presets.first(where: { $0.id == id }) else { return }
-        let confirmation = PresetDeleteController(name: preset.name)
+        let affected = coordinator.appChoices.values.filter { $0 == .saved(id) }.count
+        let confirmation = PresetDeleteController(name: preset.name, affectedApps: affected)
         confirmation.onCancel = { [weak self, weak confirmation] in
             guard let self, let confirmation, self.presetPresentation === confirmation else { return }
             self.dismissPresetPresentation(restoring: self.presetManager?.delete)
@@ -372,6 +373,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         confirmation.onDelete = { [weak self, weak confirmation] in
             guard let self, let confirmation, self.presetPresentation === confirmation else { return }
             do {
+                guard self.coordinator.appChoices.values.filter({ $0 == .saved(id) }).count == affected else {
+                    throw AppAssignmentError.stale
+                }
                 try self.coordinator.deletePreset(id)
                 self.synchronizeControls()
                 if let manager = self.presetManager, manager.rows.count > 1 {
@@ -411,23 +415,76 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         alert.beginSheetModal(for: window)
     }
     @objc private func addExclusion() {
-        let panel = NSOpenPanel(); panel.title = "Choose an app to exclude"; panel.allowedContentTypes = [.applicationBundle]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications"); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        guard let window else { return }
+        guard let window, selectedPage == 1, presetPresentation == nil, window.attachedSheet == nil else { return }
+        let panel = NSOpenPanel()
+        panel.title = "Choose an application"
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
         panel.beginSheetModal(for: window) { [weak self] response in
-            guard let self, response == .OK, let url = panel.url,
-                  let id = Bundle(url: url)?.bundleIdentifier else { return }
-            self.coordinator.insertExclusion(id)
-            self.reloadExclusions()
+            guard let self, self.selectedPage == 1, self.window?.isVisible == true else { return }
+            guard response == .OK, let url = panel.url else {
+                self.window?.makeFirstResponder(self.controls.addApp)
+                return
+            }
+            guard let id = Bundle(url: url)?.bundleIdentifier, AppPresetAssignments.validID(id) else {
+                self.showPresetError(AppAssignmentError.invalidApp)
+                return
+            }
+            self.showAppChoice(id: id, name: url.deletingPathExtension().lastPathComponent)
         }
     }
+
+    func showAppChoice(id: String, name: String) {
+        guard selectedPage == 1, presetPresentation == nil, !coordinator.assignmentsUnreadable else { return }
+        let current = coordinator.appChoices[id]
+        let editor = AppChoiceController(id: id, name: name, current: current, presets: coordinator.presetSelection.presets)
+        editor.onFinish = { [weak self, weak editor] choice in
+            guard let self, let editor, self.presetPresentation === editor else { return }
+            self.dismissPresetPresentation(restoring: self.controls.addApp)
+            guard let choice else { return }
+            guard self.coordinator.appChoices[id] == current else {
+                self.showPresetError(AppAssignmentError.stale)
+                return
+            }
+            self.changeAppChoice(id, choice)
+        }
+        presentPreset(editor)
+        window?.makeFirstResponder(editor.picker)
+    }
+
     func reloadExclusions(animated: Bool = true) {
-        controls.exclusions.reload(ids: coordinator.excludedIDs.sorted(), animated: animated,
-                                   motion: motion, target: self, action: #selector(removeExclusion(_:)))
+        guard selectedPage == 1 else { return }
+        let choices = coordinator.appChoices
+        let presets = coordinator.presetSelection.presets
+        let editable = !coordinator.assignmentsUnreadable
+        controls.addApp.isEnabled = editable
+        if !editable {
+            controls.appHint.stringValue = "Per-app presets are unreadable. Your settings are preserved."
+        } else if choices.values.contains(where: { $0.unavailable(in: presets) }) {
+            controls.appHint.stringValue = "Unavailable presets use global settings. Choose a replacement."
+        } else {
+            controls.appHint.stringValue = "Choose a preset or keep an app’s native scrolling."
+        }
+        controls.exclusions.reload(choices: choices, presets: presets, editable: editable,
+                                   animated: animated, motion: motion, target: self,
+                                   action: #selector(removeExclusion(_:))) { [weak self] id, choice in
+            self?.changeAppChoice(id, choice)
+        }
+    }
+
+    private func changeAppChoice(_ id: String, _ choice: AppScrollChoice) {
+        do {
+            try coordinator.setAppChoice(choice, for: id)
+            let focus = controls.exclusions.pickers[id] ?? controls.addApp
+            focus.scrollToVisible(focus.bounds)
+            window?.makeFirstResponder(focus)
+        } catch { showPresetError(error) }
     }
 
     @objc private func removeExclusion(_ sender: NSButton) {
         guard let id = controls.exclusions.identifier(for: sender) else { return }
-        coordinator.removeExclusion(id); reloadExclusions()
+        changeAppChoice(id, .global)
     }
 }
