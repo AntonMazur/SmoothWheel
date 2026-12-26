@@ -9,7 +9,7 @@ public struct ScrollSmoother {
     private var lastShortInput: Double?
     private static let shortRamp = 0.060
     // Leave room for the last 60 Hz refresh within the 120 ms landing budget.
-    private static let maxPacingDuration = 0.100
+    private static let shortDurationLimit = 0.100
     private static let shortDistance = 6.0
     private static let pacingRate = 120.0
     private var inputAge = 0.0
@@ -67,7 +67,7 @@ public struct ScrollSmoother {
     // duration so a new notch doesn't squeeze two steps into one interval.
     private mutating func pacingDuration(for distance: Double, at time: Double?) -> Double? {
         let previous = lastShortInput
-        let limit = Self.maxPacingDuration * Self.pacingRate
+        let limit = Self.shortDurationLimit * Self.pacingRate
         lastShortInput = distance <= limit ? time : nil
         guard let previous, let time = lastShortInput, impulseSize <= limit else { return nil }
         // Equal intervals must not alternate between pacing and coasting
@@ -75,7 +75,11 @@ public struct ScrollSmoother {
         let interval = time - previous
         let minimum = max(1.0 / 30, distance / Self.pacingRate)
         guard interval + time.ulp >= minimum, time < previous + Self.burstGap else { return nil }
-        return min(Self.maxPacingDuration, interval * (impulseSize / distance))
+        // Do not compress a longer, sparse step into the tiny-step budget.
+        // Allow one 60 Hz refresh per input point, never longer than the
+        // observed interval for a complete, isolated refill.
+        let durationLimit = max(Self.shortDurationLimit, distance / 60)
+        return min(durationLimit, interval * (impulseSize / distance))
     }
 
     public mutating func step(seconds: Double, smoothing: Double) -> Int32 {
@@ -120,7 +124,7 @@ public struct ScrollSmoother {
             let fixedOnset = impulseSize <= 3
             let amount = min(1, max(0, smoothing))
             let blend = fixedOnset ? amount.squareRoot() : amount
-            let duration = Self.shortRamp + (Self.maxPacingDuration - Self.shortRamp) * blend
+            let duration = Self.shortRamp + (Self.shortDurationLimit - Self.shortRamp) * blend
             segment = Segment(curve: fixedOnset ? .shortInput : .paced, distance: remaining,
                               speed: remaining / (fixedOnset ? Self.shortRamp : duration), duration: duration)
         }

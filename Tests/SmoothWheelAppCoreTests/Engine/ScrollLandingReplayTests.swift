@@ -221,3 +221,22 @@ private struct LandingTrial: Codable {
         }
     }
 }
+
+@Test @MainActor func slowWheelCadenceSpreadsLargerRelaxedSteps() throws {
+    // A 3-point notch at 1.2x carries 10.8 points. Compressing that much
+    // travel into 100 ms creates a recurring pause at 150 ms spacing.
+    let preset = ScrollPreset.relaxed
+    for hz in [60, 120] {
+        for phase in [0.0, 0.25, 0.5, 0.75] {
+            let inputs = (0..<8).map { WheelInput(timeMs: Double(1 + 150 * $0), y: 3) }
+            let trial = try replay("sparse", inputs: inputs, hz: hz, phase: phase,
+                                   speed: preset.speed, smoothing: preset.smoothing)
+            #expect(trial.totalY == 86)
+            let last = try #require(trial.frames.last)
+            #expect(last.timeMs - 1051 <= 150 + 1000 / Double(hz))
+            for (a, b) in zip(trial.frames, trial.frames.dropFirst()) {
+                #expect(b.timeMs - a.timeMs <= 50.01)
+            }
+        }
+    }
+}
