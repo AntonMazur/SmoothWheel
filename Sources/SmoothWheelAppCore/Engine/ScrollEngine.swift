@@ -5,7 +5,7 @@ import ScrollTiming
 
 /// Main-loop coordinator. The event tap and frame callbacks only consume local
 /// state; Accessibility IPC belongs to ScrollTargetResolver's serial worker.
-final class ScrollEngine: NSObject {
+@MainActor final class ScrollEngine: NSObject {
     static let inputTapLocation = CGEventTapLocation.cgAnnotatedSessionEventTap
     var enabled = false { didSet { resetInput(); updateTargetResolution() } }
     // Global controls remain independent of the stream driving the current glide.
@@ -68,11 +68,29 @@ final class ScrollEngine: NSObject {
         center.addObserver(self, selector: #selector(sessionInterrupted), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(sessionInterrupted), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
     }
-    deinit {
+    #if compiler(>=6.2)
+    isolated deinit { tearDown() }
+    #else
+    // Older compilers rely on the session's main-run-loop ownership.
+    deinit { MainActor.assumeIsolated { tearDown() } }
+    #endif
+
+    private func tearDown() {
         // The tap callback borrows self, so invalidate it before releasing the engine.
         stop()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
+    }
+
+    // The tap source is installed exclusively on the main run loop. Decide
+    // synchronously, keeping the borrowed, non-Sendable event in this callback.
+    static func makeTapCallback() -> CGEventTapCallBack {
+        { _, type, event, context in
+            guard let context else { return Unmanaged.passUnretained(event) }
+            let engine = Unmanaged<ScrollEngine>.fromOpaque(context).takeUnretainedValue()
+            let passThrough = MainActor.assumeIsolated { engine.handle(type: type, event: event) != nil }
+            return passThrough ? Unmanaged.passUnretained(event) : nil
+        }
     }
 
     func start() -> Bool {
@@ -81,10 +99,8 @@ final class ScrollEngine: NSObject {
         let events: [CGEventType] = [.scrollWheel, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .keyDown]
         let mask = events.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
         guard let newTap = CGEvent.tapCreate(tap: Self.inputTapLocation, place: .headInsertEventTap,
-            options: .defaultTap, eventsOfInterest: mask, callback: { _, type, event, context in
-                guard let context else { return Unmanaged.passUnretained(event) }
-                return Unmanaged<ScrollEngine>.fromOpaque(context).takeUnretainedValue().handle(type: type, event: event)
-            }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
+            options: .defaultTap, eventsOfInterest: mask, callback: Self.makeTapCallback(),
+            userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
         guard let runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, newTap, 0) else {
             CFMachPortInvalidate(newTap); return false
         }

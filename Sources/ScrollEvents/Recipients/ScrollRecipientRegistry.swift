@@ -2,7 +2,7 @@ import AppKit
 
 /// Input callbacks read cached identities only. Workspace KVO includes background
 /// services omitted by the ordinary application launch/termination notifications.
-public final class ScrollRecipientRegistry {
+@MainActor public final class ScrollRecipientRegistry {
     private var owners: [pid_t: String]
     private var observation: NSKeyValueObservation?
 
@@ -11,7 +11,7 @@ public final class ScrollRecipientRegistry {
     public convenience init() {
         self.init(owners: [:])
         observation = NSWorkspace.shared.observe(\.runningApplications, options: [.initial, .new]) { [weak self] _, _ in
-            if Thread.isMainThread { self?.refresh() }
+            if Thread.isMainThread { MainActor.assumeIsolated { self?.refresh() } }
             else { DispatchQueue.main.async { [weak self] in self?.refresh() } }
         }
     }
@@ -28,6 +28,4 @@ public final class ScrollRecipientRegistry {
             app.bundleIdentifier.map { (app.processIdentifier, $0) }
         }, uniquingKeysWith: { _, latest in latest })
     }
-
-    deinit { observation?.invalidate() }
 }

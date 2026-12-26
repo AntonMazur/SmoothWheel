@@ -86,6 +86,7 @@ private final class Signal: Sendable {
     let gate = DispatchSemaphore(value: 0)
     let started = Signal(), published = Signal()
     let resolver = ScrollTargetResolver { point in
+        #expect(!Thread.isMainThread)
         if point.x < 500 {
             started.fire()
             #expect(gate.wait(timeout: .now() + 1) == .success)
@@ -97,6 +98,7 @@ private final class Signal: Sendable {
     defer { gate.signal(); resolver.stop() }
     var owners: [String] = []
     resolver.onChange = { target in
+        MainActor.preconditionIsolated()
         guard let owner = target?.owner else { return }
         owners.append(owner)
         if owner == otherTarget.owner { published.fire() }
