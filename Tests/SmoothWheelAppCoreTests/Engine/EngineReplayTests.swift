@@ -57,7 +57,12 @@ private struct ReplaySnapshot: Codable {
         let event = try #require(CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 2, wheel1: -3, wheel2: 0, wheel3: 0))
         event.location = CGPoint(x: 200, y: 200)
         let before = Packet(event)
-        if let returned = engine.handle(type: .scrollWheel, event: event) {
+        let context = Unmanaged.passUnretained(engine).toOpaque()
+        // No global tap is installed. The callback never dereferences its proxy.
+        let proxy = OpaquePointer(context)
+        let callback = ScrollEngine.makeTapCallback()
+        #expect(callback(proxy, .scrollWheel, event, nil)?.takeUnretainedValue() === event)
+        if let returned = callback(proxy, .scrollWheel, event, context) {
             #expect(returned.takeUnretainedValue() === event)
             #expect(Packet(event) == before) // Native exclusion must preserve every delta/phase.
             decisions.append("native")

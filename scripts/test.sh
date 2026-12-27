@@ -33,7 +33,9 @@ result=0
 routing=$(python3 -c 'from scripts.ci import ISOLATED_TESTS; print("|".join(ISOLATED_TESTS))')
 functional=("$@")
 if (( $# == 0 )); then
-    functional=(--skip "$routing")
+    # Concurrent AppKit tests can exit the Swift 6 runner before it writes the
+    # complete JUnit report. Serialize this group only, leaving routing concurrent.
+    functional=(--no-parallel --skip "$routing")
 fi
 # Native drawing and sheet actions run separately so AppKit cannot delay
 # the functional suite's clock, resolver, or diagnostics tests.

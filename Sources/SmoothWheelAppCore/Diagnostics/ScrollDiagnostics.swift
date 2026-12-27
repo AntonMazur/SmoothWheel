@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// Opt-in local diagnostics for development runs. No file is written in normal use.
-final class ScrollDiagnostics {
+@MainActor final class ScrollDiagnostics {
     static func fromEnvironment() -> ScrollDiagnostics? {
         guard let path = ProcessInfo.processInfo.environment["SMOOTHWHEEL_DIAGNOSTICS"] ?? UserDefaults.standard.string(forKey: "diagnosticsPath"), !path.isEmpty else { return nil }
         return ScrollDiagnostics(path: path)

@@ -3,9 +3,9 @@ import QuartzCore
 
 /// Main-run-loop clock tied to the display under the wheel event, not our settings window.
 /// It runs only while scroll distance is pending. No background mutation or queued frame backlog.
-public final class ScrollFrameClock {
+@MainActor public final class ScrollFrameClock {
     public init() {}
-    private final class Target: NSObject {
+    @MainActor private final class Target: NSObject {
         var handler: () -> Void
         init(handler: @escaping () -> Void) { self.handler = handler }
         var timestamp: Double?
@@ -63,7 +63,9 @@ public final class ScrollFrameClock {
             // macOS 13 compatibility; modern systems use the display link above.
             let rate = Double(max(30, screen?.maximumFramesPerSecond ?? 60))
             nominalInterval = 1 / rate
-            let timer = Timer(timeInterval: 1 / rate, repeats: true) { [weak target] _ in target?.handler() }
+            let timer = Timer(timeInterval: 1 / rate, repeats: true) { [weak target] _ in
+                MainActor.assumeIsolated { target?.handler() }
+            }
             timer.tolerance = 0.0005
             RunLoop.main.add(timer, forMode: .common)
             invalidate = { timer.invalidate() }
@@ -87,5 +89,9 @@ public final class ScrollFrameClock {
         setPaused = nil; nominalInterval = nil
         target = nil; displayID = nil; displayBounds = nil; mode = "stopped"
     }
-    deinit { invalidate?() }
+    #if compiler(>=6.2)
+    isolated deinit { invalidate?() }
+    #else
+    deinit { MainActor.assumeIsolated { invalidate?() } }
+    #endif
 }

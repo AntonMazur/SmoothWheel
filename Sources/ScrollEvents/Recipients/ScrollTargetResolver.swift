@@ -4,7 +4,7 @@ import ApplicationServices
 /// All mutable cache/scheduling state belongs to the main run loop. Blocking AX
 /// work runs on one serial worker and publishes only immutable value snapshots.
 /// Requests coalesce; invalidation generations reject stale in-flight results.
-public protocol ScrollTargetProviding: AnyObject {
+@MainActor public protocol ScrollTargetProviding: AnyObject {
     var onChange: ((ScrollTarget?) -> Void)? { get set }
     var onProbe: ((Double, Bool) -> Void)? { get set }
     func start(at point: CGPoint)
@@ -92,7 +92,7 @@ public final class ScrollTargetResolver: ScrollTargetProviding {
         cached = target; onChange?(target)
     }
 
-    private static func systemLookup(at point: CGPoint) -> ScrollTarget? {
+    nonisolated private static func systemLookup(at point: CGPoint) -> ScrollTarget? {
         let root = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(root, 0.05)
         var element: AXUIElement?

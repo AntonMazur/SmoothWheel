@@ -3,7 +3,7 @@ import ScrollCore
 import ApplicationServices
 import ServiceManagement
 
-public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+@MainActor public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     public override convenience init() { self.init(engine: ScrollEngine(), defaults: .standard) }
     init(engine: ScrollEngine, defaults: UserDefaults,
          hasAccessibilityPermission: @escaping () -> Bool = { AXIsProcessTrusted() },

@@ -373,6 +373,10 @@ struct SettingsMotionTests {
         settings.select(1)
         engine.excluded = Set((0..<20).map { String(format: "test.fixture.%02d", $0) })
         settings.reloadExclusions()
+        let firstRule = try #require(buttons(in: root).first { $0.identifier?.rawValue == "test.fixture.00" })
+        let table = try #require(firstRule.enclosingScrollView?.documentView as? NSTableView)
+        table.scrollRowToVisible(9)
+        table.layoutSubtreeIfNeeded()
         let retained = try #require(buttons(in: root).first { $0.identifier?.rawValue == "test.fixture.09" })
         let exclusionScroll = try #require(retained.enclosingScrollView)
         let exclusionDocument = try #require(exclusionScroll.documentView)
@@ -381,6 +385,7 @@ struct SettingsMotionTests {
         engine.excluded.remove("test.fixture.00")
         settings.reloadExclusions()
         #expect(buttons(in: root).contains { $0 === retained })
+        #expect(retained.identifier?.rawValue == "test.fixture.09")
         let exclusionAfter = exclusionDocument.convert(retained.bounds, from: retained).minY - exclusionDocument.visibleRect.minY
         #expect(abs(exclusionBefore - exclusionAfter) <= 1)
         try presetEvidence("motion-lists", ["firstSaveVisibleRows": 1, "longListCount": SavedPresetStore.capacity,
