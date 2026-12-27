@@ -10,7 +10,12 @@ import Testing
     row.picker.frame = NSRect(x: 0, y: 0, width: 168, height: 38)
     row.picker.configure(.native, presets: [])
     let appearance = try #require(NSAppearance(named: .aqua))
+    let reference = PresetFocusButton("")
+    reference.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+    reference.imagePosition = .imageRight
     for button in [row.picker, panel.picker] {
+        reference.title = button.title
+        #expect(button.frame(forAlignmentRect: button.bounds) == reference.frame(forAlignmentRect: button.bounds))
         let width = Int(button.bounds.width * 2), height = Int(button.bounds.height * 2)
         let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,

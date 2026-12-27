@@ -51,6 +51,8 @@ class DesignButton: NSButton {
     var borderless = false
     var raisedSelection = false
     var leadingInset: CGFloat?
+    // Configure the drawn symbol only. Changing NSButton.image also changes its alignment insets.
+    var fittedSymbolConfiguration: NSImage.SymbolConfiguration? { didSet { needsDisplay = true } }
     var destructive = false
     var usesAlertShape = false { didSet { needsDisplay = true } }
     private var circularDiscDiameter: CGFloat?
@@ -171,7 +173,9 @@ class DesignButton: NSButton {
         let size = (title as NSString).size(withAttributes: attributes)
         if let image {
             let symbolWidth: CGFloat = 14, gap: CGFloat = 8
-            let symbol = image.withSymbolConfiguration(.init(paletteColors: [color])) ?? image
+            let palette = NSImage.SymbolConfiguration(paletteColors: [color])
+            let configuration = fittedSymbolConfiguration?.applying(palette) ?? palette
+            let symbol = image.withSymbolConfiguration(configuration) ?? image
             if title.isEmpty {
                 symbol.draw(in: NSRect(x: bounds.midX - symbolWidth / 2, y: bounds.midY - symbolWidth / 2,
                                        width: symbolWidth, height: symbolWidth))
@@ -182,7 +186,7 @@ class DesignButton: NSButton {
             let trailing = imagePosition == .imageRight
             let slot = NSRect(x: trailing ? origin + textWidth + gap : origin,
                               y: (bounds.height - symbolWidth) / 2, width: symbolWidth, height: symbolWidth)
-            if imageScaling == .scaleProportionallyUpOrDown, symbol.size.width > 0, symbol.size.height > 0 {
+            if fittedSymbolConfiguration != nil, symbol.size.width > 0, symbol.size.height > 0 {
                 let scale = symbolWidth / max(symbol.size.width, symbol.size.height)
                 symbol.draw(in: slot.insetBy(dx: (symbolWidth - symbol.size.width * scale) / 2,
                                              dy: (symbolWidth - symbol.size.height * scale) / 2))
