@@ -11,7 +11,7 @@ final class DesignSurface: NSView {
         NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? DesignTokens.textMuted : DesignTokens.line
     }
 
-    // Avoid rasterizing a large rounded bitmap when a scroll card first becomes visible.
+    // Avoid rasterizing a large rounded bitmap when a settings card becomes visible.
     convenience init(layerBackground: Bool) {
         self.init(frame: .zero)
         guard layerBackground else { return }

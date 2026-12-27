@@ -24,7 +24,7 @@ import AppKit
     }
 
     private func card(_ body: NSView, inset: CGFloat = 18) -> NSView {
-        let box = DesignSurface(layerBackground: body is NSScrollView)
+        let box = DesignSurface(layerBackground: true)
         SettingsLayout.pin(body, to: box, inset: inset)
         return box
     }
