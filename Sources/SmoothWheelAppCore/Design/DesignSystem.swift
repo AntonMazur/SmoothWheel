@@ -6,11 +6,39 @@ final class DesignSurface: NSView {
     var fill: NSColor = DesignTokens.surface
     var radius: CGFloat = DesignTokens.Radius.panel
     var outlined = true
+    private var usesLayerBackground = false
+    private var outlineColor: NSColor {
+        NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? DesignTokens.textMuted : DesignTokens.line
+    }
+
+    // Avoid rasterizing a large rounded bitmap when a scroll card first becomes visible.
+    convenience init(layerBackground: Bool) {
+        self.init(frame: .zero)
+        guard layerBackground else { return }
+        usesLayerBackground = true
+        wantsLayer = true
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayOptionsChanged),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    }
+
+    @objc private func displayOptionsChanged() { needsDisplay = true }
+    override var wantsUpdateLayer: Bool { usesLayerBackground }
+    override func updateLayer() {
+        guard let layer else { return }
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer.backgroundColor = fill.cgColor
+            layer.borderColor = outlineColor.cgColor
+        }
+        layer.borderWidth = outlined ? 1 : 0
+        // The path below is inset half a point. CALayer measures from the outer edge.
+        layer.cornerRadius = radius + 0.5
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius)
         fill.setFill(); path.fill()
         if outlined {
-            (NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? DesignTokens.textMuted : DesignTokens.line).setStroke()
+            outlineColor.setStroke()
             path.lineWidth = 1; path.stroke()
         }
     }
