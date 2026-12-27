@@ -1,4 +1,5 @@
 import Foundation
+import ScrollCore
 
 /// Bounded local preferences, owned by the settings coordinator on its main loop.
 /// Commit encoded data before publishing state; never overwrite unreadable data.
@@ -12,6 +13,7 @@ final class SavedPresetStore {
     }
     private let defaults: UserDefaults
     private var collection = Collection()
+    var onSelectionChange: (() -> Void)?
     private(set) var loadIssue: SavedPresetError?
     var presets: [SavedScrollPreset] { collection.presets }
     var activeID: UUID? { collection.activeID }
@@ -50,10 +52,40 @@ final class SavedPresetStore {
         try validateName(name)
         try configuration.validate()
         let preset = SavedScrollPreset(id: UUID(), name: name.trimmingCharacters(in: .whitespacesAndNewlines), configuration: configuration)
+        try appendAndSelect(preset)
+        return preset
+    }
+
+    func previousCandidate(for preset: ScrollPreset, configuration: ScrollConfiguration)
+        -> (record: SavedScrollPreset, reused: Bool)? {
+        let base = "Previous " + preset.rawValue
+        var available: String?
+        for index in 1...(presets.count + 1) {
+            let name = index == 1 ? base : "\(base) \(index)"
+            if let existing = presets.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                if existing.configuration == configuration { return (existing, true) }
+            } else if available == nil {
+                available = name
+            }
+        }
+        guard presets.count < Self.capacity, let available else { return nil }
+        return (SavedScrollPreset(id: UUID(), name: available, configuration: configuration), false)
+    }
+
+    func activatePrevious(_ record: SavedScrollPreset, reused: Bool) throws {
+        if reused {
+            try select(record.id)
+        } else {
+            try validateName(record.name)
+            try record.configuration.validate()
+            try appendAndSelect(record)
+        }
+    }
+
+    private func appendAndSelect(_ preset: SavedScrollPreset) throws {
         var next = collection
         next.presets.append(preset); next.activeID = preset.id
         try commit(next)
-        return preset
     }
 
     func select(_ id: UUID?) throws {
@@ -91,6 +123,8 @@ final class SavedPresetStore {
     private func commit(_ next: Collection) throws {
         let data = try JSONEncoder().encode(next)
         defaults.set(data, forKey: Self.key)
+        guard defaults.data(forKey: Self.key) == data else { throw SavedPresetError.writeFailed }
         collection = next
+        onSelectionChange?()
     }
 }
