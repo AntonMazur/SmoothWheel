@@ -180,8 +180,15 @@ class DesignButton: NSButton {
             let textWidth = min(size.width + 1, bounds.width - symbolWidth - gap - (leadingInset ?? 24))
             let origin = leadingInset ?? (bounds.width - textWidth - symbolWidth - gap) / 2
             let trailing = imagePosition == .imageRight
-            symbol.draw(in: NSRect(x: trailing ? origin + textWidth + gap : origin,
-                                   y: (bounds.height - symbolWidth) / 2, width: symbolWidth, height: symbolWidth))
+            let slot = NSRect(x: trailing ? origin + textWidth + gap : origin,
+                              y: (bounds.height - symbolWidth) / 2, width: symbolWidth, height: symbolWidth)
+            if imageScaling == .scaleProportionallyUpOrDown, symbol.size.width > 0, symbol.size.height > 0 {
+                let scale = symbolWidth / max(symbol.size.width, symbol.size.height)
+                symbol.draw(in: slot.insetBy(dx: (symbolWidth - symbol.size.width * scale) / 2,
+                                             dy: (symbolWidth - symbol.size.height * scale) / 2))
+            } else {
+                symbol.draw(in: slot)
+            }
             (title as NSString).draw(in: NSRect(x: trailing ? origin : origin + symbolWidth + gap,
                                               y: (bounds.height - size.height) / 2,
                                               width: textWidth, height: size.height + 1), withAttributes: attributes)
