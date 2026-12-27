@@ -116,7 +116,7 @@ class AutomationTests(unittest.TestCase):
                 p = Path(name)
                 p.parent.mkdir(parents=True, exist_ok=True)
                 if p.suffix == '.xml':
-                    names = ('displayFramesContinue', 'slowLookupDoesNotBlock', 'resolverKeepsValid')
+                    names = ci.ISOLATED_TESTS if p.name.startswith('routing-') else ('example',)
                     p.write_text('<testsuite>' + ''.join(f'<testcase name="{n}"/>' for n in names) + '</testsuite>')
                 else:
                     p.write_text('{"secret":"PRIVATE"}')
@@ -229,6 +229,28 @@ class AutomationTests(unittest.TestCase):
         xml.write_text('<testsuites><testsuite><testcase/></testsuite></testsuites>')
         with self.assertRaises(ValueError):
             ci.evidence([xml])
+
+    def test_isolated_report_requires_both_main_queue_tests(self):
+        xml = self.root / 'routing-swift-testing.xml'
+        names = ('displayFramesContinueWhileTargetProcessIsUnresponsive',
+                 'slowLookupDoesNotBlockInputAndStaleResultsCannotWin',
+                 'resolverKeepsValidSnapshotAcrossTransientFailuresAndStopsCleanly',
+                 'productionCoordinatorKeepsEmittingDuringBlockedTargetLookup',
+                 'diagnosticsCoalesceWritesAndRetainRoutingAndLatencyMeasurements')
+        cases = [f'<testcase name="{name}()"/>' for name in names]
+        report = '<testsuite>' + ''.join(cases) + '</testsuite>'
+        xml.write_text(report)
+        ci.evidence([xml])
+        functional = self.root / 'functional-swift-testing.xml'
+        functional.write_text(report)
+        with self.assertRaises(ValueError):
+            ci.evidence([functional])
+        for name, case in zip(names[-2:], cases[-2:]):
+            for replacement in ('', f'<testcase name="{name}()"><skipped/></testcase>', case * 2):
+                with self.subTest(name=name, replacement=replacement):
+                    xml.write_text(report.replace(case, replacement))
+                    with self.assertRaises(ValueError):
+                        ci.evidence([xml])
 
     def test_version(self):
         tags = ['v0.9.0', 'v0.10.0', 'nightly']
