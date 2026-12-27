@@ -263,4 +263,7 @@ import ServiceManagement
     }
 }
 
-extension AppDelegate: SettingsCoordinating {}
+extension AppDelegate: SettingsCoordinating {
+    var pendingPresetNotice: Result<PreviousPresetNotice, Error>? { commands.previousPreset.pending }
+    func acknowledgePresetNotice() { commands.previousPreset.finish() }
+}

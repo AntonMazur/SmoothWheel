@@ -29,9 +29,8 @@ for path in Path('artifacts/tests/transition-frames').glob('*.png'):
     path.unlink()
 PY
 result=0
-# Main-actor AppKit tests can monopolize the run loop past the resolver deadline.
-# Keep the production display clock and lookup deadlines in their own process.
-routing='displayFramesContinueWhileTargetProcessIsUnresponsive|slowLookupDoesNotBlockInputAndStaleResultsCannotWin|resolverKeepsValidSnapshotAcrossTransientFailuresAndStopsCleanly|productionCoordinatorKeepsEmittingDuringBlockedTargetLookup'
+# Use the same list for both filters and the required routing report.
+routing=$(python3 -c 'from scripts.ci import ISOLATED_TESTS; print("|".join(ISOLATED_TESTS))')
 functional=("$@")
 if (( $# == 0 )); then
     # Concurrent AppKit tests can exit the Swift 6 runner before it writes the

@@ -13,6 +13,8 @@ import ScrollCore
 }
 
 @MainActor protocol SettingsCoordinating: SettingsActions, PresetApplying {
+    var pendingPresetNotice: Result<PreviousPresetNotice, Error>? { get }
+    func acknowledgePresetNotice()
     var smoothingEnabled: Bool { get }
     var configuration: ScrollConfiguration { get }
     var presetTitle: String { get }

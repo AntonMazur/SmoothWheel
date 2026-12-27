@@ -13,12 +13,19 @@ struct PresetEdit {
     private let defaults: UserDefaults
     let assignments: AppPresetAssignments
     let presetStore: SavedPresetStore
+    let previousPreset: PreviousPresetMigration
 
     init(engine: ScrollEngine, defaults: UserDefaults) {
         self.engine = engine
         self.defaults = defaults
         assignments = AppPresetAssignments(defaults: defaults)
         presetStore = SavedPresetStore(defaults: defaults)
+        previousPreset = PreviousPresetMigration(defaults: defaults)
+        presetStore.onSelectionChange = { [weak self] in self?.validateNotice() }
+    }
+
+    private func validateNotice() {
+        previousPreset.invalidateIfNeeded(presetSelection)
     }
 
     var configuration: ScrollConfiguration {
@@ -31,15 +38,20 @@ struct PresetEdit {
     }
 
     func loadSettings() {
-        defaults.register(defaults: ["speed": ScrollPreset.balanced.speed, "smoothing": ScrollPreset.balanced.smoothing, "reversed": false])
-        engine.speed = min(3, max(0.3, defaults.double(forKey: "speed")))
-        engine.smoothing = min(1, max(0, defaults.double(forKey: "smoothing")))
+        // Apply defaults locally so a missing value cannot look like a persisted preset.
+        let balanced = ScrollPreset.balanced
+        let speed = defaults.object(forKey: "speed") == nil ? balanced.speed : defaults.double(forKey: "speed")
+        let smoothing = defaults.object(forKey: "smoothing") == nil ? balanced.smoothing : defaults.double(forKey: "smoothing")
+        engine.speed = min(3, max(0.3, speed))
+        engine.smoothing = min(1, max(0, smoothing))
         engine.reversed = defaults.bool(forKey: "reversed")
         engine.excluded = Set(defaults.stringArray(forKey: "excluded") ?? [])
+        previousPreset.load(selection: presetSelection, store: presetStore)
         resolveAssignments()
     }
 
     func saveSettings() {
+        validateNotice()
         engine.cancel()
         resolveAssignments()
         defaults.set(engine.speed, forKey: "speed"); defaults.set(engine.smoothing, forKey: "smoothing")

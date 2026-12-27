@@ -16,7 +16,7 @@ final class PresetDeleteController: NSViewController {
     required init?(coder: NSCoder) { fatalError("Use init(name:)") }
 
     override func loadView() {
-        let root = DesignAlertPanel(title: question, symbol: "trash", destructive: true)
+        let root = DesignAlertPanel(title: question, symbol: "trash", style: .destructive)
         root.setAccessibilityLabel("Confirm preset deletion")
         cancel.target = self
         cancel.action = #selector(cancelDeletion)

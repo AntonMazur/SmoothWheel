@@ -16,6 +16,8 @@ Ordinary buttons and settings tabs use the neutral track fill under the pointer.
 
 Hover and press adjust the neutral or primary fill. On Delete they add an accent outline. Disabled actions use muted text on the raised surface. Keyboard focus uses the existing inner marker for buttons and the semantic focus outline for the active field. Increase Contrast strengthens control boundaries. Symbols are decorative, and text labels identify the actions. Put initial focus on Cancel for destructive confirmations, keep Escape available, and return focus to the originating action on cancellation. [Save dialog](../docs/screenshots/save-preset.png).
 
+The informational style centers a 56-point accent-wash disc with a mint check badge above the heading. The body uses 15-point muted text. One full-width 44-point primary action acknowledges the message. The [previous preset notice](../Tests/SmoothWheelAppCoreTests/Snapshots/previous-alert-light.png) accepts Return, Escape and an outside click. Closing it returns focus to the preset button.
+
 ## Circular icon buttons
 
 Use `DesignButton(circularIcon:label:discDiameter:)` for an icon-only action with a 44-point hit target. Back uses the default 36-point disc with `chevron.backward`. Close uses a compact 32-point disc with `xmark`, aligned with the bold Presets title. Pass a 14-point SF Symbol name and a label used for both accessibility and the tooltip. The disc uses `line` at rest and `track` on hover and press. Press and disabled states use muted ink. Increase Contrast adds a visible boundary. `PresetFocusButton` places its keyboard marker inside the disc.
