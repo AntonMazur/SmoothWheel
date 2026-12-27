@@ -132,19 +132,20 @@ class CloudTests(unittest.TestCase):
             with self.subTest(branch=branch):
                 self.assertEqual(metadata.category(branch, base, paths), expected)
 
-    def test_labeler_uses_all_pages_and_preserves_contributor_metadata(self):
-        pr = dict(self.example(), changed_files=2, user=dict(login='contributor'),
-                  labels=[dict(name='accessibility')], assignees=[])
-        for page, expected in [([dict(filename='docs/guide.md')], 'documentation'),
-                               ([dict(filename='docs/guide.md', previous_filename='code.py')], 'enhancement'),
-                               ([], 'enhancement')]:
-            pages = [[dict(filename='README.md')], page]
-            with patch.object(cloud, 'gh', side_effect=[json.dumps(pr), json.dumps(pages), '']) as gh:
-                metadata.label_open_pr(8, gh)
-                self.assertIn('--paginate', gh.call_args_list[1].args)
-                self.assertEqual(gh.call_count, 3)
-                gh.assert_called_with('api', f'repos/{checks.REPO}/issues/8/labels',
-                                      '--method', 'POST', '-f', 'labels[]=' + expected)
+    def test_metadata_only_adds_missing_values(self):
+        saved = self.example()
+        other = dict(login='contributor')
+        with patch.object(cloud, 'gh') as gh:
+            metadata.apply_metadata(saved, 'enhancement', gh)
+            gh.assert_not_called()
+            pr = dict(saved, user=other, labels=[dict(name='accessibility')], assignees=[other])
+            metadata.apply_metadata(pr, 'enhancement', gh)
+            gh.assert_called_once_with('api', f'repos/{checks.REPO}/issues/8/labels',
+                                       '--method', 'POST', '-f', 'labels[]=enhancement')
+            gh.reset_mock()
+            metadata.apply_metadata(dict(saved, assignees=[other]), 'enhancement', gh)
+            gh.assert_called_once_with('api', f'repos/{checks.REPO}/issues/8/assignees',
+                                       '--method', 'POST', '-f', 'assignees[]=' + metadata.OWNER)
 
     def test_create_and_reuse_send_file_contents_and_check_saved_metadata(self):
         saved = self.example()

@@ -28,6 +28,13 @@ release = runpy.run_path(str(SCRIPTS / 'verify-release.py'))
 
 
 class AutomationTests(unittest.TestCase):
+    def test_build_runs_only_for_pull_requests(self):
+        workflows = ci.ROOT / '.github/workflows'
+        build = (workflows / 'ci.yml').read_text()
+        self.assertEqual([line for line in build.splitlines() if line.startswith('on:')],
+                         ['on: pull_request'])
+        self.assertFalse((workflows / 'pr-labels.yml').exists())
+
     def test_coverage_requires_exact_unique_nested_path(self):
         name = 'ScrollEngine.swift'
         path = 'Sources/SmoothWheelAppCore/Engine/' + name

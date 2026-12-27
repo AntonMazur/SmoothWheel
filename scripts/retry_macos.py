@@ -1,4 +1,4 @@
-"""Recover only hosted runner allocation failures in SmoothWheel's PR and push CI."""
+"""Recover only hosted runner allocation failures in SmoothWheel's PR CI."""
 import argparse
 import json
 import subprocess
@@ -21,8 +21,6 @@ def api(path, *, post=False):
 def current(run):
     sha = run['head_sha']
     branch = run['head_branch']
-    if run['event'] == 'push' and branch in ('main', 'develop'):
-        return api(f'branches/{branch}')['commit']['sha'] == sha
     if run['event'] != 'pull_request' or len(run['pull_requests']) != 1:
         return False
     original = run['pull_requests'][0]

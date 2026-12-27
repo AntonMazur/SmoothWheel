@@ -41,8 +41,6 @@ class RetryTests(unittest.TestCase):
             return self.notes
         if path == 'pulls/6':
             return self.pr
-        if path == 'branches/main':
-            return dict(commit=dict(sha=self.run['head_sha']))
         if path.startswith(retry.WORKFLOW + '/runs?'):
             return dict(workflow_runs=[dict(id=self.latest)])
         self.fail(path)
@@ -83,8 +81,8 @@ class RetryTests(unittest.TestCase):
             retry.recover(42, 1)
         self.assertEqual(self.posts, [1])
 
-    def test_protected_push(self):
-        self.run.update(event='push', head_branch='main', pull_requests=[])
-        self.assertTrue(retry.eligible(42, 1))
-        self.run.update(head_branch='other')
-        self.assertFalse(retry.eligible(42, 1))
+    def test_no_retry_for_pushes(self):
+        for branch in ('develop', 'main', 'other'):
+            with self.subTest(branch=branch):
+                self.run.update(event='push', head_branch=branch, pull_requests=[])
+                self.assertFalse(retry.eligible(42, 1))
