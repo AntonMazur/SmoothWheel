@@ -12,6 +12,7 @@ final class AppChoiceButton: PresetFocusButton {
         setAccessibilityLabel("Scrolling for \(name)")
         setAccessibilityRole(.popUpButton)
         image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        fittedSymbolConfiguration = .init(pointSize: 11, weight: .semibold)
         imagePosition = .imageRight
         target = self
         action = #selector(openMenu)

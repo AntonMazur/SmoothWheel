@@ -24,7 +24,9 @@ import AppKit
     }
 
     private func card(_ body: NSView, inset: CGFloat = 18) -> NSView {
-        let box = DesignSurface(); SettingsLayout.pin(body, to: box, inset: inset); return box
+        let box = DesignSurface(layerBackground: true)
+        SettingsLayout.pin(body, to: box, inset: inset)
+        return box
     }
     private func separator() -> NSView {
         let line = DesignSurface(); line.fill = DesignTokens.line; line.outlined = false; line.radius = 0

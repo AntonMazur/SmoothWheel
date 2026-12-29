@@ -6,11 +6,39 @@ final class DesignSurface: NSView {
     var fill: NSColor = DesignTokens.surface
     var radius: CGFloat = DesignTokens.Radius.panel
     var outlined = true
+    private var usesLayerBackground = false
+    private var outlineColor: NSColor {
+        NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? DesignTokens.textMuted : DesignTokens.line
+    }
+
+    // Avoid rasterizing a large rounded bitmap when a settings card becomes visible.
+    convenience init(layerBackground: Bool) {
+        self.init(frame: .zero)
+        guard layerBackground else { return }
+        usesLayerBackground = true
+        wantsLayer = true
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayOptionsChanged),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+    }
+
+    @objc private func displayOptionsChanged() { needsDisplay = true }
+    override var wantsUpdateLayer: Bool { usesLayerBackground }
+    override func updateLayer() {
+        guard let layer else { return }
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer.backgroundColor = fill.cgColor
+            layer.borderColor = outlineColor.cgColor
+        }
+        layer.borderWidth = outlined ? 1 : 0
+        // The path below is inset half a point. CALayer measures from the outer edge.
+        layer.cornerRadius = radius + 0.5
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius)
         fill.setFill(); path.fill()
         if outlined {
-            (NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? DesignTokens.textMuted : DesignTokens.line).setStroke()
+            outlineColor.setStroke()
             path.lineWidth = 1; path.stroke()
         }
     }
@@ -23,6 +51,8 @@ class DesignButton: NSButton {
     var borderless = false
     var raisedSelection = false
     var leadingInset: CGFloat?
+    // Configure the drawn symbol only. Changing NSButton.image also changes its alignment insets.
+    var fittedSymbolConfiguration: NSImage.SymbolConfiguration? { didSet { needsDisplay = true } }
     var destructive = false
     var usesAlertShape = false { didSet { needsDisplay = true } }
     private var circularDiscDiameter: CGFloat?
@@ -143,7 +173,9 @@ class DesignButton: NSButton {
         let size = (title as NSString).size(withAttributes: attributes)
         if let image {
             let symbolWidth: CGFloat = 14, gap: CGFloat = 8
-            let symbol = image.withSymbolConfiguration(.init(paletteColors: [color])) ?? image
+            let palette = NSImage.SymbolConfiguration(paletteColors: [color])
+            let configuration = fittedSymbolConfiguration?.applying(palette) ?? palette
+            let symbol = image.withSymbolConfiguration(configuration) ?? image
             if title.isEmpty {
                 symbol.draw(in: NSRect(x: bounds.midX - symbolWidth / 2, y: bounds.midY - symbolWidth / 2,
                                        width: symbolWidth, height: symbolWidth))
@@ -152,8 +184,15 @@ class DesignButton: NSButton {
             let textWidth = min(size.width + 1, bounds.width - symbolWidth - gap - (leadingInset ?? 24))
             let origin = leadingInset ?? (bounds.width - textWidth - symbolWidth - gap) / 2
             let trailing = imagePosition == .imageRight
-            symbol.draw(in: NSRect(x: trailing ? origin + textWidth + gap : origin,
-                                   y: (bounds.height - symbolWidth) / 2, width: symbolWidth, height: symbolWidth))
+            let slot = NSRect(x: trailing ? origin + textWidth + gap : origin,
+                              y: (bounds.height - symbolWidth) / 2, width: symbolWidth, height: symbolWidth)
+            if fittedSymbolConfiguration != nil, symbol.size.width > 0, symbol.size.height > 0 {
+                let scale = symbolWidth / max(symbol.size.width, symbol.size.height)
+                symbol.draw(in: slot.insetBy(dx: (symbolWidth - symbol.size.width * scale) / 2,
+                                             dy: (symbolWidth - symbol.size.height * scale) / 2))
+            } else {
+                symbol.draw(in: slot)
+            }
             (title as NSString).draw(in: NSRect(x: trailing ? origin : origin + symbolWidth + gap,
                                               y: (bounds.height - size.height) / 2,
                                               width: textWidth, height: size.height + 1), withAttributes: attributes)
