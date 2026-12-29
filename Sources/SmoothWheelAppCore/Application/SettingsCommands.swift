@@ -8,15 +8,24 @@ struct PresetEdit {
 }
 
 // Synchronous operations on the session’s main run loop, like ScrollEngine.
-final class SettingsCommands {
+@MainActor final class SettingsCommands {
     private let engine: ScrollEngine
     private let defaults: UserDefaults
+    let assignments: AppPresetAssignments
     let presetStore: SavedPresetStore
+    let previousPreset: PreviousPresetMigration
 
     init(engine: ScrollEngine, defaults: UserDefaults) {
         self.engine = engine
         self.defaults = defaults
+        assignments = AppPresetAssignments(defaults: defaults)
         presetStore = SavedPresetStore(defaults: defaults)
+        previousPreset = PreviousPresetMigration(defaults: defaults)
+        presetStore.onSelectionChange = { [weak self] in self?.validateNotice() }
+    }
+
+    private func validateNotice() {
+        previousPreset.invalidateIfNeeded(presetSelection)
     }
 
     var configuration: ScrollConfiguration {
@@ -29,15 +38,22 @@ final class SettingsCommands {
     }
 
     func loadSettings() {
-        defaults.register(defaults: ["speed": ScrollPreset.balanced.speed, "smoothing": ScrollPreset.balanced.smoothing, "reversed": false])
-        engine.speed = min(3, max(0.3, defaults.double(forKey: "speed")))
-        engine.smoothing = min(1, max(0, defaults.double(forKey: "smoothing")))
+        // Apply defaults locally so a missing value cannot look like a persisted preset.
+        let balanced = ScrollPreset.balanced
+        let speed = defaults.object(forKey: "speed") == nil ? balanced.speed : defaults.double(forKey: "speed")
+        let smoothing = defaults.object(forKey: "smoothing") == nil ? balanced.smoothing : defaults.double(forKey: "smoothing")
+        engine.speed = min(3, max(0.3, speed))
+        engine.smoothing = min(1, max(0, smoothing))
         engine.reversed = defaults.bool(forKey: "reversed")
         engine.excluded = Set(defaults.stringArray(forKey: "excluded") ?? [])
+        previousPreset.load(selection: presetSelection, store: presetStore)
+        resolveAssignments()
     }
 
     func saveSettings() {
+        validateNotice()
         engine.cancel()
+        resolveAssignments()
         defaults.set(engine.speed, forKey: "speed"); defaults.set(engine.smoothing, forKey: "smoothing")
         defaults.set(engine.reversed, forKey: "reversed")
         defaults.set(Array(engine.excluded).sorted(), forKey: "excluded")
@@ -50,18 +66,31 @@ final class SettingsCommands {
         saveSettings()
     }
 
-    func insertExclusion(_ id: String) {
-        engine.excluded.insert(id)
-        saveSettings()
+    var appChoices: [String: AppScrollChoice] {
+        var choices = assignments.references
+        for id in engine.excluded { choices[id] = .native }
+        return choices
     }
 
-    func removeExclusion(_ id: String) {
-        engine.excluded.remove(id)
-        saveSettings()
+    private func resolveAssignments() {
+        let presets = presetStore.presets
+        engine.appConfigurations = assignments.references.compactMapValues {
+            $0.configuration(in: presets, reversed: engine.reversed)
+        }
     }
 
-    func toggleExclusion(_ id: String) {
-        if engine.excluded.contains(id) { removeExclusion(id) } else { insertExclusion(id) }
+    func setAppChoice(_ choice: AppScrollChoice, for id: String) throws {
+        if case .saved(let uuid) = choice, !presetStore.presets.contains(where: { $0.id == uuid }) {
+            throw SavedPresetError.notFound
+        }
+        try assignments.set(choice, for: id)
+        var excluded = engine.excluded
+        if choice == .native { excluded.insert(id) } else { excluded.remove(id) }
+        if excluded != engine.excluded {
+            defaults.set(excluded.sorted(), forKey: "excluded")
+            engine.excluded = excluded
+        }
+        resolveAssignments()
     }
 
     func savePreset(name: String) throws -> SavedScrollPreset {
@@ -83,7 +112,11 @@ final class SettingsCommands {
         })
     }
 
-    func deletePreset(_ id: UUID) throws { try presetStore.delete(id) }
+    func deletePreset(_ id: UUID) throws {
+        try presetStore.delete(id)
+        try assignments.removeReferences(to: id)
+        resolveAssignments()
+    }
     func resetPresets() throws { try presetStore.resetCollection() }
 
     func resetScrolling() throws -> Bool {

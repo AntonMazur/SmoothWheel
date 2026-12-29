@@ -20,6 +20,7 @@ for root in [Path('.build-coverage'), Path('artifacts/coverage/profiles')]:
 for name in ['llvm.json', 'summary.json', 'summary.md']:
     Path('artifacts/coverage', name).unlink(missing_ok=True)
 Path('artifacts/tests/saved-presets-results.json').unlink(missing_ok=True)
+Path('artifacts/tests/per-app-replay.json').unlink(missing_ok=True)
 for report in Path('artifacts/tests').glob('*.comparison.json'):
     report.unlink()
 for report in Path('artifacts/tests').glob('*-swift-testing.xml'):
@@ -28,12 +29,13 @@ for path in Path('artifacts/tests/transition-frames').glob('*.png'):
     path.unlink()
 PY
 result=0
-# Main-actor AppKit tests can monopolize the run loop past the resolver deadline.
-# Keep the production display clock and lookup deadlines in their own process.
-routing='displayFramesContinueWhileTargetProcessIsUnresponsive|slowLookupDoesNotBlockInputAndStaleResultsCannotWin|resolverKeepsValidSnapshotAcrossTransientFailuresAndStopsCleanly'
+# Use the same list for both filters and the required routing report.
+routing=$(python3 -c 'from scripts.ci import ISOLATED_TESTS; print("|".join(ISOLATED_TESTS))')
 functional=("$@")
 if (( $# == 0 )); then
-    functional=(--skip "$routing")
+    # Concurrent AppKit tests can exit the Swift 6 runner before it writes the
+    # complete JUnit report. Serialize this group only, leaving routing concurrent.
+    functional=(--no-parallel --skip "$routing")
 fi
 # Native drawing and sheet actions run separately so AppKit cannot delay
 # the functional suite's clock, resolver, or diagnostics tests.

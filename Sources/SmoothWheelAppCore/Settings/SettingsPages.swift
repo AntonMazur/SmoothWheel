@@ -12,6 +12,8 @@ import AppKit
     let smoothValue = NSTextField(labelWithString: "")
     let presetButton = PresetFocusButton("Balanced")
     let exclusions = ExclusionList()
+    let addApp = DesignButton("Add an application…")
+    let appHint = SettingsLayout.text("Choose a preset or keep an app’s native scrolling.", secondary: true)
 
     func build(configuration: ScrollConfiguration, actions: SettingsActions, target: AnyObject,
                change: Selector, showLibrary: Selector, addExclusion: Selector) -> [SettingsSurface] {
@@ -22,7 +24,9 @@ import AppKit
     }
 
     private func card(_ body: NSView, inset: CGFloat = 18) -> NSView {
-        let box = DesignSurface(); SettingsLayout.pin(body, to: box, inset: inset); return box
+        let box = DesignSurface(layerBackground: true)
+        SettingsLayout.pin(body, to: box, inset: inset)
+        return box
     }
     private func separator() -> NSView {
         let line = DesignSurface(); line.fill = DesignTokens.line; line.outlined = false; line.radius = 0
@@ -86,9 +90,11 @@ import AppKit
         return page([heading, enableCard, card(controls), permission, hint])
     }
     private func exclusionsPage(target: AnyObject, addExclusion: Selector) -> SettingsSurface {
-        let add = DesignButton("Add an application…", target: target, action: addExclusion); add.primary = true
-        return page([SettingsLayout.text("Make exceptions.", size: 32, weight: .bold), SettingsLayout.text("Keep games, remote desktops, or any app you prefer unchanged.", secondary: true),
-            card(exclusions.scrollView), add])
+        addApp.target = target
+        addApp.action = addExclusion
+        addApp.primary = true
+        return page([SettingsLayout.text("Scrolling by app.", size: 32, weight: .bold), appHint,
+                     card(exclusions.scrollView), addApp])
     }
     private func playgroundPage() -> SettingsSurface {
         let scroll = NSScrollView(); scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true

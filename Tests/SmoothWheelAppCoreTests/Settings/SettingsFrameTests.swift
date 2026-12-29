@@ -141,6 +141,8 @@ struct SettingsFrameTests {
             NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         }
 
+        if appearance == .aqua { try verifySettingsCardLayers(in: settings) }
+
         // Put the probe behind the overlapping area of both real panels. Calibrate it
         // against the rendered Settings page before either panel covers it.
         root.layoutSubtreeIfNeeded()

@@ -7,15 +7,16 @@ final class PresetDeleteController: NSViewController {
     var onCancel: (() -> Void)?
     var onDelete: (() -> Void)?
 
-    init(name: String) {
-        question = "Delete “\(name)”?"
+    init(name: String, affectedApps: Int = 0) {
+        let impact = affectedApps == 1 ? "1 app will use global settings." : "\(affectedApps) apps will use global settings."
+        question = "Delete “\(name)”?" + (affectedApps > 0 ? "\n" + impact : "")
         super.init(nibName: nil, bundle: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("Use init(name:)") }
 
     override func loadView() {
-        let root = DesignAlertPanel(title: question, symbol: "trash", destructive: true)
+        let root = DesignAlertPanel(title: question, symbol: "trash", style: .destructive)
         root.setAccessibilityLabel("Confirm preset deletion")
         cancel.target = self
         cancel.action = #selector(cancelDeletion)

@@ -1,8 +1,5 @@
-"""PR policy shared by the Cloud commands and the trusted base-branch labeler."""
-import json
+"""Classify, assign and verify metadata when creating or reusing a PR."""
 import re
-import subprocess
-import sys
 
 OWNER = 'AntonMazur'
 REPO = OWNER + '/SmoothWheel'
@@ -53,25 +50,3 @@ def apply_metadata(pr, label, gh):
         gh('api', issue + '/labels', '--method', 'POST', '-f', 'labels[]=' + label)
     if pr['user']['login'] == OWNER and not assigned(pr):
         gh('api', issue + '/assignees', '--method', 'POST', '-f', 'assignees[]=' + OWNER)
-
-
-def label_open_pr(number, gh):
-    endpoint = f'repos/{REPO}/pulls/{number}'
-    pr = json.loads(gh('api', endpoint))
-    if pr['state'] != 'open' or pr['base']['ref'] not in ('develop', 'main'):
-        return
-    pages = json.loads(gh('api', endpoint + '/files?per_page=100', '--paginate', '--slurp'))
-    files = [entry for page in pages for entry in page]
-    paths = [entry[key] for entry in files for key in ('filename', 'previous_filename') if key in entry]
-    # GitHub caps the file list. Never infer docs-only from a partial diff.
-    if len(files) != pr['changed_files']:
-        paths = []
-    label = category(pr['head']['ref'], pr['base']['ref'], paths)
-    apply_metadata(pr, label, gh)
-
-
-if __name__ == '__main__':
-    def cli(*args):
-        return subprocess.check_output(['gh', *args], text=True)
-
-    label_open_pr(int(sys.argv[1]), cli)

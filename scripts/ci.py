@@ -12,13 +12,21 @@ import xml.etree.ElementTree as ET
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+# Run these main-queue deadlines away from synchronous AppKit fixtures.
+ISOLATED_TESTS = (
+    'displayFramesContinueWhileTargetProcessIsUnresponsive',
+    'slowLookupDoesNotBlockInputAndStaleResultsCannotWin',
+    'resolverKeepsValidSnapshotAcrossTransientFailuresAndStopsCleanly',
+    'productionCoordinatorKeepsEmittingDuringBlockedTargetLookup',
+    'diagnosticsCoalesceWritesAndRetainRoutingAndLatencyMeasurements',
+)
 REPORTS = ('functional', 'routing', 'ui', 'snapshots', 'rapidReplacementAndReducedMotionPreserveFocus',
            'switchRetargetingAndFailedEnableUseCommittedState',
            'saveRevealAndListEditsPreserveStateAndGeometry', 'samplesLiveSettingsTransitionFrames')
 STAGES = {
     'tooling': ([sys.executable, 'scripts/tests/test_automation.py'], ['artifacts/tests/tooling.xml']),
     'tests': (['./scripts/test.sh'], ['artifacts/coverage/summary.json',
-              'artifacts/tests/saved-presets-results.json'] +
+              'artifacts/tests/saved-presets-results.json', 'artifacts/tests/per-app-replay.json'] +
               [f'artifacts/tests/{name}-swift-testing.xml' for name in REPORTS]),
     'performance': (['./scripts/measure-engine.sh'], ['artifacts/performance/callbacks.json',
                                                      'artifacts/performance/saved-presets.json']),
@@ -57,10 +65,12 @@ def evidence(paths):
             if (not cases or root.findall('.//failure') or root.findall('.//error') or
                     any(int(s.get('errors', 0)) or int(s.get('failures', 0)) for s in root.iter('testsuite'))):
                 raise ValueError(f'No passing suite: {name}')
-            if path.name.startswith('routing-') and not all(
-                    any(case.get('name', '').startswith(prefix) for case in cases)
-                    for prefix in ('displayFramesContinue', 'slowLookupDoesNotBlock', 'resolverKeepsValid')):
-                raise ValueError('Missing resolver tests')
+            names = [case.get('name', '').split('(', 1)[0] for case in cases]
+            if path.name.startswith('routing-') and sorted(names) != sorted(ISOLATED_TESTS):
+                raise ValueError('Expected each isolated test exactly once')
+            if path.name.startswith('functional-') and set(names).intersection(ISOLATED_TESTS):
+                raise ValueError('Isolated tests also ran in the functional process')
+
 
 
 def run_stages(stages):

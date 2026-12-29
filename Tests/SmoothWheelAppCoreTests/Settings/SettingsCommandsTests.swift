@@ -28,21 +28,21 @@ struct SettingsCommandsTests {
         #expect(app.presetTitle == "Work — Modified")
     }
 
-    @Test @MainActor func exclusionCommandsKeepInsertRemoveAndToggleDistinct() throws {
+    @Test @MainActor func nativeAndGlobalChoicesKeepLegacyExclusionsSorted() throws {
         let (suite, defaults) = try presetDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
         let engine = ScrollEngine(targets: ReplayTarget(), uptime: { 1 }, postEvent: { _ in })
         defer { engine.stop() }
         let commands = SettingsCommands(engine: engine, defaults: defaults)
-        commands.insertExclusion("z")
-        commands.insertExclusion("z")
-        commands.removeExclusion("a")
+        try commands.setAppChoice(.native, for: "z")
+        try commands.setAppChoice(.native, for: "z")
+        try commands.setAppChoice(.global, for: "a")
         #expect(engine.excluded == ["z"])
-        commands.toggleExclusion("a")
+        try commands.setAppChoice(.native, for: "a")
         #expect(defaults.stringArray(forKey: "excluded") == ["a", "z"])
-        commands.toggleExclusion("z")
+        try commands.setAppChoice(.global, for: "z")
         #expect(engine.excluded == ["a"])
-        commands.removeExclusion("a")
+        try commands.setAppChoice(.global, for: "a")
         #expect(defaults.stringArray(forKey: "excluded") == [])
     }
 }

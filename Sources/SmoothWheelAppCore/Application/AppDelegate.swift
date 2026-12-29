@@ -3,7 +3,7 @@ import ScrollCore
 import ApplicationServices
 import ServiceManagement
 
-public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+@MainActor public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     public override convenience init() { self.init(engine: ScrollEngine(), defaults: .standard) }
     init(engine: ScrollEngine, defaults: UserDefaults,
          hasAccessibilityPermission: @escaping () -> Bool = { AXIsProcessTrusted() },
@@ -31,14 +31,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
     var configuration: ScrollConfiguration { commands.configuration }
     var presetSelection: PresetSelection { commands.presetSelection }
     var smoothingEnabled: Bool { engine.enabled }
-    var excludedIDs: Set<String> { engine.excluded }
+    var appChoices: [String: AppScrollChoice] { commands.appChoices }
+    var assignmentsUnreadable: Bool { commands.assignments.unreadable }
     var presetTitle: String { presetSelection.title }
     var item: NSStatusItem!
     var settings: SettingsWindowController!
     var toggleItem: NSMenuItem!
     let loginMenuItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
-    var excludeItem: NSMenuItem!
-    var excludedApp: NSRunningApplication?
+    let appMenuItem = NSMenuItem(title: "Current App", action: nil, keyEquivalent: "")
     var healthTimer: Timer?
     var updateTask: Task<Void, Never>?
     private var recoveryAttempts = 0
@@ -64,8 +64,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
         let presets = NSMenuItem(title: "Presets", action: nil, keyEquivalent: "")
         presets.submenu = presetMenu
         menu.addItem(presets)
-        excludeItem = NSMenuItem(title: "Exclude Current App", action: #selector(excludeCurrent), keyEquivalent: "")
-        excludeItem.target = self; menu.addItem(excludeItem)
+        menu.addItem(appMenuItem)
         loginMenuItem.target = self
         menu.addItem(loginMenuItem)
         shortcutItem.target = self
@@ -208,22 +207,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
         commands.changeSettings(value)
         updateInterface()
     }
-    func insertExclusion(_ id: String) {
-        commands.insertExclusion(id)
-        updateInterface()
+    func setAppChoice(_ choice: AppScrollChoice, for id: String) throws {
+        try commands.setAppChoice(choice, for: id)
+        settings?.reloadExclusions()
     }
-    func removeExclusion(_ id: String) {
-        commands.removeExclusion(id)
-        updateInterface()
-    }
+
     public func menuWillOpen(_ menu: NSMenu) {
         refreshLoginItem()
         rebuildPresetMenu()
-        excludedApp = NSWorkspace.shared.frontmostApplication
-        let id = excludedApp?.bundleIdentifier ?? ""
-        excludeItem.isEnabled = !id.isEmpty && id != Bundle.main.bundleIdentifier
-        excludeItem.title = "Exclude \(excludedApp?.localizedName ?? "Current App")"
-        excludeItem.state = engine.excluded.contains(id) ? .on : .off
+        let app = NSWorkspace.shared.frontmostApplication
+        rebuildAppMenu(id: app?.bundleIdentifier, name: app?.localizedName)
     }
     func refreshLoginItem() {
         let status = loginItem.status()
@@ -243,12 +236,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
         }
     }
 
-    @objc func excludeCurrent() {
-        guard let id = excludedApp?.bundleIdentifier else { return }
-        commands.toggleExclusion(id)
-        updateInterface()
-        settings.reloadExclusions()
-    }
     @objc func resetScrolling() {
         do { finishApplying(try commands.resetScrolling()) }
         catch { settings?.showPresetError(error) }
@@ -276,4 +263,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate 
     }
 }
 
-extension AppDelegate: SettingsCoordinating {}
+extension AppDelegate: SettingsCoordinating {
+    var pendingPresetNotice: Result<PreviousPresetNotice, Error>? { commands.previousPreset.pending }
+    func acknowledgePresetNotice() { commands.previousPreset.finish() }
+}

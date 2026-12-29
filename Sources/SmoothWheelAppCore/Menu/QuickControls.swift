@@ -22,6 +22,31 @@ extension AppDelegate {
         defaults.set(shortcutItem.state == .on, forKey: "globalShortcut")
     }
 
+    @MainActor func rebuildAppMenu(id: String?, name: String?) {
+        appMenuItem.submenu = nil
+        appMenuItem.title = name ?? id ?? "Current App"
+        guard let id, AppPresetAssignments.validID(id), id != Bundle.main.bundleIdentifier,
+              !assignmentsUnreadable else {
+            appMenuItem.isEnabled = false
+            return
+        }
+        appMenuItem.isEnabled = true
+        appMenuItem.submenu = AppScrollMenu.make(for: id, selected: appChoices[id] ?? .global,
+                                                presets: presetStore.presets, includeGlobal: true,
+                                                target: self, action: #selector(chooseAppPreset(_:)))
+    }
+
+    @objc private func chooseAppPreset(_ sender: NSMenuItem) {
+        guard sender.menu === appMenuItem.submenu, sender.menu != nil,
+              let selection = sender.representedObject as? AppScrollSelection else { return }
+        do {
+            try setAppChoice(selection.choice, for: selection.bundleID)
+        } catch {
+            showSettings()
+            settings.showPresetError(error)
+        }
+    }
+
     func rebuildPresetMenu() {
         presetMenu.removeAllItems()
         let selection = presetSelection

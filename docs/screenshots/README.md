@@ -6,9 +6,9 @@
 
 ## Light appearance
 
-| Scrolling settings | App exclusions | Playground |
+| Scrolling settings | Per app | Playground |
 | --- | --- | --- |
-| <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-active-light.png" alt="Scrolling settings in light appearance" width="260"> | <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-exclusions-populated-light.png" alt="App exclusions in light appearance" width="260"> | <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-playground-light.png" alt="Playground in light appearance" width="260"> |
+| <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-active-light.png" alt="Scrolling settings in light appearance" width="260"> | <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-exclusions-populated-light.png" alt="Per app in light appearance" width="260"> | <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-playground-light.png" alt="Playground in light appearance" width="260"> |
 
 | Preset picker | Save preset | Manage presets |
 | --- | --- | --- |
@@ -20,9 +20,9 @@
 
 ## Dark appearance
 
-| Scrolling settings | App exclusions | Playground |
+| Scrolling settings | Per app | Playground |
 | --- | --- | --- |
-| <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-active-dark.png" alt="Scrolling settings in dark appearance" width="260"> | <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-exclusions-populated-dark.png" alt="App exclusions in dark appearance" width="260"> | <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-playground-dark.png" alt="Playground in dark appearance" width="260"> |
+| <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-active-dark.png" alt="Scrolling settings in dark appearance" width="260"> | <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-exclusions-populated-dark.png" alt="Per app in dark appearance" width="260"> | <img src="../../Tests/SmoothWheelAppCoreTests/Snapshots/settings-playground-dark.png" alt="Playground in dark appearance" width="260"> |
 
 | Preset picker | Save preset | Manage presets |
 | --- | --- | --- |

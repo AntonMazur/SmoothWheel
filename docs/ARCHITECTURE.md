@@ -39,6 +39,12 @@ The delegate owns the session, recovery timer and Objective-C actions. `Applicat
 
 The window uses `SettingsCoordinating` and the library uses `PresetApplying`. A preset editor captures the opening configuration and validates against the current store at commit time. `SettingsPages` creates one set of controls per window. `SettingsLayout` shares layout helpers. `Settings/Exclusions/ExclusionList.swift` owns row identity, viewport anchoring and row transitions. The window keeps navigation, overlays and focus restoration.
 
+### Per-app scrolling
+
+The menu captures the frontmost bundle ID when it opens. The menu and the settings list share AppScrollMenu and one SettingsCommands operation. AppPresetAssignments stores versioned references to built-ins or saved UUIDs. Native scrolling uses the existing excluded IDs, which take precedence on conflicting data. Removing a rule clears both. Unreadable data remains untouched. A missing saved preset uses the global configuration until the reference resolves or the user replaces it.
+
+SettingsCommands resolves references into a lookup on settings changes. ScrollEngine keeps global values separate from the effective stream values. Any active assignment or exclusion enables the existing asynchronous discovery path. ScrollRoutingState preserves native bursts when ownership is unknown. For smoothed events, the engine uses the receiving bundle ID to set the stream configuration before accepting the input. Frames continue with those values until cancellation or completion. Neither callback reads preferences or queries the preset library.
+
 ### Manual updates
 
 `Updates/UpdateAction.swift` obtains consent before starting a single request and restores the menu item on completion. Termination cancels the task. `ReleaseClient.swift` owns the ephemeral session and HTTP checks. `ReleaseCheck.swift` parses stable numeric versions and constructs a fixed GitHub release URL. Tests substitute the fetch operation with local responses.
@@ -46,6 +52,8 @@ The window uses `SettingsCoordinating` and the library uses `PresetApplying`. A 
 ### Saved presets
 
 `SavedScrollPreset.swift` defines the configuration value, stable identity, names, and validation. `SavedPresetStore.swift` owns one bounded, versioned UserDefaults collection and selection metadata. `PresetSelection` derives the current built-in choice and modified title for the menu, library and settings button. Saved rows in the library retain their plain names. The current scalar settings remain the source used at launch; saving or managing a preset does not enable smoothing or change exclusions.
+
+At settings load, `PreviousPresetMigration` checks for an exact, persisted pre-0.5.1 pair with no active named preset. It records a local save intent before the store selects or creates the matching record. A pending notice survives background launches until the Scrolling page becomes visible and active. The completed marker prevents repeat migrations after edits or deletion. The store never replaces a user record on a name collision. The standard global configuration and per-app references remain intact.
 
 `SettingsWindowController` owns presentation, background input isolation, and focus restoration. `PresetLibraryController` presents built-in and saved choices. `PresetManagerController` tracks a record selected for Rename or Delete independently of the active selection. `PresetNameController` handles naming and validation feedback. `PresetDeleteController` presents the named confirmation. Both dialog controllers use the Soft Form `DesignAlertPanel` through the existing settings overlay. Storage rules remain outside view construction and input processing.
 
@@ -76,4 +84,4 @@ Follow [the implementation workflow](IMPLEMENTATION.md), [the design system](../
 
 ## Development automation
 
-The local plan command and PR templates link review to evidence. The Cloud commands and the separate PR label workflow share classification in `scripts/pr_metadata.py`. That workflow runs only protected base code with read access to contents and write access to PRs. It treats file names as data and never checks out the proposed changes. The read-only build workflows in .github/workflows call scripts/ci.py, which invokes the existing test, measurement and build scripts and verifies their outputs. scripts/tests/test_automation.py exercises those contracts with temporary fixtures. The manual release-candidate workflow calls scripts/verify-release.py around the same checks. It consumes a single build and stages only verified payloads, apart from diagnostics. These tools depend on the existing Python standard library, Git and macOS toolchain. No Swift target depends on them.
+The local plan command and PR templates link review to evidence. The Cloud draft command uses `scripts/pr_metadata.py` to classify a PR, add missing labels and assignees and verify the saved metadata. The ready command verifies the metadata again. The read-only build workflows in .github/workflows call scripts/ci.py, which invokes the existing test, measurement and build scripts and verifies their outputs. scripts/tests/test_automation.py exercises those contracts with temporary fixtures. The manual release-candidate workflow calls scripts/verify-release.py around the same checks. It consumes a single build and stages only verified payloads, apart from diagnostics. These tools depend on the existing Python standard library, Git and macOS toolchain. No Swift target depends on them.

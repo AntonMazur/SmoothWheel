@@ -28,7 +28,7 @@
         168,
         36
       ],
-      "text" : "App exclusions",
+      "text" : "Per app",
       "type" : "DesignButton",
       "value" : "0"
     },
@@ -50,7 +50,7 @@
         528,
         38
       ],
-      "text" : "Make exceptions.",
+      "text" : "Scrolling by app.",
       "type" : "NSTextField"
     },
     {
@@ -60,27 +60,27 @@
         528,
         19
       ],
-      "text" : "Keep games, remote desktops, or any app you prefer unchanged.",
+      "text" : "Choose a preset or keep an app’s native scrolling.",
       "type" : "NSTextField"
     },
     {
       "frame" : [
         34,
         386,
-        137,
+        117,
         19
       ],
-      "text" : "No exceptions yet.",
+      "text" : "No apps added.",
       "type" : "NSTextField"
     },
     {
       "frame" : [
         34,
         356,
-        357,
+        259,
         16
       ],
-      "text" : "Smoothing is available in every app unless you add it here.",
+      "text" : "All apps use your global scrolling settings.",
       "type" : "NSTextField"
     },
     {

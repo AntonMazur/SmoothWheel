@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.2 — 2026-12-27
+
+- **Choose how each app scrolls.** Open **Settings → Per app** to assign a built-in preset, a saved preset, or native scrolling. You can also change the frontmost app’s setting from the menu bar. Other apps keep their own settings.
+- **Open long app lists faster.** Per app reuses rows as you scroll, so it can show long lists without preparing every control up front.
+- **Keep your previous scrolling speed.** If your saved speed and smoothing still match a built-in preset from before 0.5.1, SmoothWheel saves that setup as **Previous Precise**, **Previous Balanced**, or **Previous Relaxed**. A one-time message in Settings shows you where to find it. You can try a newer preset and switch back at any time.
+
+### Installing or updating
+
+Existing exclusions appear as **Native scrolling**. Renaming a saved preset keeps its app assignments. Deleting it returns those apps to global settings.
+
+An active named preset stays selected. If your library is full and no matching entry can be reused, your current settings stay under **Custom**. If you already switched to a new built-in speed, SmoothWheel keeps it.
+
+For Apple Silicon Macs running macOS 13 or later. The app is ad-hoc signed and is not notarized. [Installation guide](docs/INSTALL.md) · [Known limitations](docs/COMPATIBILITY.md)
+
 ## 0.5.1 — 2026-12-26
 
 - **Smoother slow scrolling.** SmoothWheel spreads small movements across the time between wheel steps to reduce pauses. Short scrolls can start sooner and finish more evenly.
