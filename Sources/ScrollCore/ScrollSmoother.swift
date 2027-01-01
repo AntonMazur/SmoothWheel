@@ -12,6 +12,7 @@ public struct ScrollSmoother {
     private static let shortDurationLimit = 0.100
     private static let shortDistance = 6.0
     private static let pacingRate = 120.0
+    private static let pacingLimit = shortDurationLimit * pacingRate
     private var inputAge = 0.0
     private var lastDirection: FloatingPointSign?
     // Input budget less integer points emitted, including fractional credit.
@@ -22,9 +23,50 @@ public struct ScrollSmoother {
     private var coastTime = 0.0
     private var awaitingFirstPoint = true
     private var segment: Segment?
+    private var cadence = Cadence()
+
+    // Recognize two consecutive similar intervals and wheel distances.
+    // Keep the observation on this axis, including during speculative frame allocation.
+    private struct Cadence {
+        var lastTime: Double?
+        var lastDistance = 0.0
+        var lastInterval: Double?
+
+        mutating func observe(_ distance: Double, at time: Double?) -> Double? {
+            guard let time, time.isFinite, distance > pacingLimit else {
+                self = Cadence()
+                return nil
+            }
+            defer {
+                lastTime = time
+                lastDistance = distance
+            }
+            guard let previous = lastTime, time < previous + burstGap,
+                  time - previous >= 1.0 / 30,
+                  abs(distance - lastDistance) <= lastDistance * 0.1 else {
+                lastInterval = nil
+                return nil
+            }
+            let interval = time - previous
+            defer { lastInterval = interval }
+            guard let lastInterval, abs(interval - lastInterval) <= lastInterval * 0.1 else { return nil }
+            return (interval + lastInterval) / 2
+        }
+    }
 
     private struct Segment {
-        enum Curve { case shortInput, paced, braking }
+        enum Curve {
+            case shortInput
+            case paced(end: Double)
+            case cruising(target: Double)
+            case braking
+        }
+
+        var roundsToNearest: Bool {
+            if case .shortInput = curve { return false }
+            return true
+        }
+
         let curve: Curve
         let distance: Double
         let speed: Double
@@ -51,9 +93,24 @@ public struct ScrollSmoother {
         coastTime = 0
         segment = nil
         impulseSize = abs(remaining)
-        if let duration = pacingDuration(for: abs(distance), at: time) {
-            velocity = remaining / duration
-            segment = Segment(curve: .paced, distance: remaining, speed: velocity, duration: duration)
+        let interval = cadence.observe(abs(distance), at: time)
+        if let paced = pacedSegment(for: abs(distance), at: time) {
+            velocity = paced.speed
+            segment = paced
+        } else if let interval, !starting, next == capped, velocity.sign == remaining.sign {
+            // Match the incoming rate only when the previous glide left room
+            // to brake. An unexpected refill always replaces this plan.
+            let target = distance / interval
+            // The half-interval blend contributes a triangle of extra travel.
+            // Keep sparse rates on the ordinary curve. A large backlog after a
+            // stall must also drain normally instead of prolonging the stop.
+            let travel = distance + (velocity - target) * interval / 4
+            let reserve = remaining - travel
+            if abs(target) > Self.pacingRate, abs(reserve) >= 0.5,
+               (0...Self.burstGap).contains(reserve / target) {
+                segment = Segment(curve: .cruising(target: target), distance: remaining,
+                                  speed: velocity, duration: interval)
+            }
         } else if starting {
             // Match the 3-point ramp's 50 pt/s onset until the regular
             // initial velocity catches up. Refills keep their current speed.
@@ -65,9 +122,9 @@ public struct ScrollSmoother {
     // When the input averages at most one point per 120 Hz refresh, distribute
     // the refill at the measured rate. Include any unfinished travel in the
     // duration so a new notch doesn't squeeze two steps into one interval.
-    private mutating func pacingDuration(for distance: Double, at time: Double?) -> Double? {
+    private mutating func pacedSegment(for distance: Double, at time: Double?) -> Segment? {
         let previous = lastShortInput
-        let limit = Self.shortDurationLimit * Self.pacingRate
+        let limit = Self.pacingLimit
         lastShortInput = distance <= limit ? time : nil
         guard let previous, let time = lastShortInput, impulseSize <= limit else { return nil }
         // Equal intervals must not alternate between pacing and coasting
@@ -83,7 +140,19 @@ public struct ScrollSmoother {
         // one 60 Hz frame of unfinished travel at the same rate. Compressing
         // it into the next step makes rounding fire early, then skip a frame.
         let carry = max(0, impulseSize - distance) * interval / distance
-        return min(durationLimit, interval) + min(1.0 / 60, carry)
+        let duration = min(durationLimit, interval) + min(1.0 / 60, carry)
+        var start = remaining
+        var end = 0.0
+        if carry == 0, (3...Self.shortDistance).contains(distance), interval > durationLimit {
+            // Spread the first and last rounding thresholds across the whole
+            // glide as the gap grows. Fractional credit stays in owed.
+            let blend = min(1, (interval - durationLimit) / (durationLimit / 2))
+            let half = remaining.sign == .minus ? -0.5 : 0.5
+            start += blend * (owed - half - remaining)
+            end = blend * (owed - owed.rounded() + half)
+        }
+        return Segment(curve: .paced(end: end), distance: start,
+                       speed: (start - end) / duration, duration: duration)
     }
 
     public mutating func step(seconds: Double, smoothing: Double) -> Int32 {
@@ -136,7 +205,7 @@ public struct ScrollSmoother {
                 blend = 1 - rest * rest * rest
             }
             let duration = Self.shortRamp + (Self.shortDurationLimit - Self.shortRamp) * blend
-            segment = Segment(curve: fixedOnset ? .shortInput : .paced, distance: remaining,
+            segment = Segment(curve: fixedOnset ? .shortInput : .paced(end: 0), distance: remaining,
                               speed: remaining / (fixedOnset ? Self.shortRamp : duration), duration: duration)
         }
         var segmentStep = dt
@@ -160,7 +229,7 @@ public struct ScrollSmoother {
         }
         advanceSegment(seconds: segmentStep)
 
-        let nearest = segment?.curve == .braking || segment?.curve == .paced || remaining == 0
+        let nearest = segment?.roundsToNearest == true || remaining == 0
         let rounding: FloatingPointRoundingRule = nearest ? .toNearestOrAwayFromZero : .towardZero
         let points = (owed - remaining).rounded(rounding)
         // Rounding ahead at the end of a segment can leave fractional credit.
@@ -200,15 +269,33 @@ public struct ScrollSmoother {
                 velocity = tail / (active.duration - onset)
                 remaining = velocity * max(0, active.duration - active.elapsed)
             }
-        case .paced:
-            remaining = active.distance * (1 - u)
+        case .paced(let end):
+            remaining = u == 1 ? 0 : active.distance * (1 - u) + end * u
             velocity = active.speed
+        case .cruising(let target):
+            // Integrate a linear velocity blend over the first half, then
+            // cruise at the measured rate. Use elapsed time, including when
+            // one display tick crosses the transition into braking.
+            let blend = min(1, 2 * u)
+            let correction = (active.speed - target) * active.duration / 4
+            remaining = active.distance - target * (u * active.duration) - correction * blend * (2 - blend)
+            velocity = active.speed + (target - active.speed) * blend
+            if u == 1 {
+                active = Segment(curve: .braking, distance: remaining, speed: target,
+                                 duration: 1.5 * remaining / target, elapsed: active.elapsed - active.duration)
+                advanceBrake(active)
+            }
         case .braking:
-            // Integrated v(1-u²), factored to retain precision near the endpoint.
-            remaining = active.distance * (1 - u) * (1 - u) * (1 + u / 2)
-            velocity = active.speed * (1 - u * u)
+            advanceBrake(active)
         }
         segment = active
+    }
+
+    private mutating func advanceBrake(_ active: Segment) {
+        let u = min(1, active.elapsed / active.duration)
+        // Integrated v(1-u²), factored to retain precision near the endpoint.
+        remaining = active.distance * (1 - u) * (1 - u) * (1 + u / 2)
+        velocity = active.speed * (1 - u * u)
     }
 
     private mutating func advanceCoast(seconds dt: Double, omega: Double) {

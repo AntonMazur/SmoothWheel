@@ -42,7 +42,8 @@ private struct LandingTrial: Codable {
     engine.speed = speed
     engine.smoothing = smoothing
     var next = 0
-    for tick in 0..<(2 * hz) where !skipTicks.contains(tick) {
+    let timeout = Int((inputs.last?.timeMs ?? 0) * Double(hz) / 1000) + 2 * hz
+    for tick in 0..<timeout where !skipTicks.contains(tick) {
         let timeMs = (Double(tick) + phase + (stagger && tick % 2 == 1 ? 0.4 : 0)) * 1000 / Double(hz)
         while next < inputs.count && inputs[next].timeMs <= timeMs {
             let input = inputs[next]
@@ -60,6 +61,7 @@ private struct LandingTrial: Codable {
         if engine.isAnimating { engine.tick() }
         if next == inputs.count && !engine.isAnimating { break }
     }
+    #expect(next == inputs.count)
     #expect(!engine.isAnimating)
     #expect(Set(frames.map(\.timeMs)).count == frames.count)
     return LandingTrial(name: name, hz: hz, phaseMs: phase * 1000 / Double(hz),
@@ -222,9 +224,7 @@ private struct LandingTrial: Codable {
             let gaps = zip(times.dropFirst(), times).map { $0 - $1 }
             let longest = try #require(gaps.max())
             worstGap = max(worstGap, longest)
-            let mean = gaps.reduce(0, +) / Double(gaps.count)
-            let variance = gaps.reduce(0.0) { $0 + ($1 - mean) * ($1 - mean) } / Double(gaps.count)
-            variations.append(variance.squareRoot() / mean)
+            variations.append(variation(gaps))
         }
         #expect(worstGap <= maxGap, "\(preset) at \(hz) Hz")
         #expect(variations.reduce(0, +) / 4 <= maxVariation, "\(preset) at \(hz) Hz")
@@ -265,5 +265,97 @@ private struct LandingTrial: Codable {
                 #expect(trial.totalY == points * Int(sign))
             }
         }
+    }
+}
+
+private func variation(_ samples: [Double]) -> Double {
+    let mean = samples.reduce(0, +) / Double(samples.count)
+    let variance = samples.reduce(0.0) { $0 + ($1 - mean) * ($1 - mean) } / Double(samples.count)
+    return variance.squareRoot() / mean
+}
+
+@Test @MainActor func sparseWheelContinuity() throws {
+    for preset in ScrollPreset.allCases {
+        for hz in [60, 120] {
+            for sign: Int32 in [-1, 1] {
+                for offset in 0..<4 {
+                    let phase = Double(offset) / 4
+                    let inputs = (0..<8).map { WheelInput(timeMs: Double(1 + 150 * $0), y: sign) }
+                    let trial = try replay("slow", inputs: inputs, hz: hz, phase: phase,
+                                           speed: preset.speed, smoothing: preset.smoothing)
+                    let times = trial.frames.filter { $0.timeMs >= 151 }.map(\.timeMs)
+                    let gaps = zip(times.dropFirst(), times).map { $0 - $1 }
+                    #expect(trial.totalY == Int((24 * preset.speed).rounded()) * Int(sign))
+                    #expect(trial.frames.allSatisfy { $0.y == Int(sign) && $0.x == 0 })
+                    #expect((times.last ?? .infinity) - 1051 <= 120)
+                    #expect((gaps.max() ?? .infinity) <= 50.01)
+                    #expect(variation(gaps) <= 0.3793)
+                }
+            }
+        }
+    }
+}
+
+@Test @MainActor func sustainedWheelContinuity() throws {
+    // Eight complete intervals at 117 points each. Include silent ticks.
+    // At fixed total travel the minimum variance uses adjacent integers.
+    func checkPacing(_ samples: [Int]) {
+        let total = 8 * 117
+        let low = total / samples.count
+        let high = (total + samples.count - 1) / samples.count
+        var position = 0
+        for (index, sample) in samples.enumerated() {
+            #expect((low...high).contains(sample))
+            position += sample
+            #expect(abs(position * samples.count - total * (index + 1)) <= samples.count)
+        }
+        #expect(position == total)
+    }
+    for (hz, period) in [(60, 50), (60, 100), (60, 150), (120, 50), (120, 100), (120, 150)] {
+        for sign: Int32 in [-1, 1] {
+            for offset in 0..<4 {
+                let inputs = (0..<24).map { WheelInput(timeMs: Double(1 + period * $0), y: 30 * sign) }
+                let trial = try replay("steady", inputs: inputs, hz: hz, phase: Double(offset) / 4,
+                                       speed: ScrollPreset.balanced.speed)
+                let start = inputs[15].timeMs
+                var ticks = [Int](repeating: 0, count: 8 * period * hz / 1000)
+                var windows = [Int](repeating: 0, count: 8 * period / 50)
+                for frame in trial.frames where frame.timeMs >= start && frame.timeMs < inputs[23].timeMs {
+                    let elapsed = frame.timeMs - start
+                    ticks[Int(elapsed * Double(hz) / 1000)] += abs(frame.y)
+                    windows[Int(elapsed / 50)] += abs(frame.y)
+                }
+                #expect(trial.totalY == 2808 * Int(sign))
+                #expect(trial.frames.allSatisfy { $0.y * Int(sign) > 0 && $0.x == 0 })
+                checkPacing(ticks)
+                checkPacing(windows)
+                #expect((trial.frames.last?.timeMs ?? .infinity) - inputs[23].timeMs <= 310)
+            }
+        }
+    }
+}
+
+@Test @MainActor func cadenceChangesAndReversals() throws {
+    for hz in [60, 120] {
+        for intervals in [[75, 150], [100, 110, 90]] {
+            var inputs = [WheelInput]()
+            var time = 1.0
+            for index in 0..<12 {
+                inputs.append(WheelInput(timeMs: time, y: -30, x: 20))
+                time += index < 4 ? 100 : Double(intervals[index % intervals.count])
+            }
+            let trial = try replay("uneven diagonal", inputs: inputs, hz: hz, speed: 1.3,
+                                   skipTicks: [hz / 2, hz / 2 + 1], stagger: true)
+            #expect(trial.totalX == 12 * 78)
+            #expect(trial.totalY == -12 * 117)
+            #expect(trial.frames.allSatisfy { $0.y <= 0 && $0.x >= 0 })
+        }
+        let steady = (0..<6).map { WheelInput(timeMs: Double(1 + 100 * $0), y: 30) }
+        let opposite = WheelInput(timeMs: 551, y: -30)
+        let trial = try replay("reverse during pacing", inputs: steady + [opposite], hz: hz, speed: 1.3)
+        let fresh = try replay("fresh", inputs: [opposite], hz: hz, speed: 1.3)
+        let after = trial.frames.filter { $0.timeMs >= opposite.timeMs }
+        #expect(after.map(\.timeMs) == fresh.frames.map(\.timeMs))
+        #expect(after.map(\.y) == fresh.frames.map(\.y))
     }
 }

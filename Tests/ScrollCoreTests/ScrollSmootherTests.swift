@@ -390,3 +390,44 @@ func timedRefillPreservesFractionalMotionAcrossClockPause(distance: Double) {
     }
     #expect(total == Int((distance * 2).rounded()))
 }
+
+@Test func regularRefillsRequireTwoConsistentIntervals() {
+    var axis = ScrollSmoother()
+    var reference = ScrollSmoother()
+    for time in [0.0, 0.1] {
+        axis.add(90, at: time)
+        reference.add(90)
+        for _ in 0..<12 {
+            #expect(axis.step(seconds: 1 / 120, smoothing: 0.45) ==
+                    reference.step(seconds: 1 / 120, smoothing: 0.45))
+        }
+    }
+    // With missing, stale, irregular or expired timing, keep the ordinary curve.
+    for time: Double? in [nil, .nan, 0.09, 0.16, 0.28] {
+        var candidate = axis
+        var control = reference
+        candidate.add(90, at: time)
+        control.add(90)
+        for _ in 0..<48 {
+            #expect(candidate.step(seconds: 1 / 120, smoothing: 0.45) ==
+                    control.step(seconds: 1 / 120, smoothing: 0.45))
+        }
+    }
+    axis.add(90, at: 0.2)
+    for _ in 0..<9 { _ = axis.step(seconds: 1 / 120, smoothing: 0.45) }
+    #expect(abs(axis.velocity - 900) < 0.000001)
+    var split = axis
+    _ = axis.step(seconds: 0.03, smoothing: 0.45)
+    for _ in 0..<3 { _ = split.step(seconds: 0.01, smoothing: 0.45) }
+    #expect(abs(axis.remaining - split.remaining) < 0.000001)
+    #expect(axis.velocity > 0 && axis.velocity < 900)
+    axis.reset()
+    #expect(!axis.needsFrame)
+    axis.add(90, at: 0.3)
+    var fresh = ScrollSmoother()
+    fresh.add(90)
+    for _ in 0..<48 {
+        #expect(axis.step(seconds: 1 / 120, smoothing: 0.45) ==
+                fresh.step(seconds: 1 / 120, smoothing: 0.45))
+    }
+}
