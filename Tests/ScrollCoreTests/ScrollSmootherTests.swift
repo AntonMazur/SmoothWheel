@@ -431,3 +431,17 @@ func timedRefillPreservesFractionalMotionAcrossClockPause(distance: Double) {
                 fresh.step(seconds: 1 / 120, smoothing: 0.45))
     }
 }
+
+@Test(arguments: [0.0, 10.0, 10_000.0])
+func fastRefillsKeepTheOrdinaryCurveAtThirtyHertz(uptime: Double) {
+    var axis = ScrollSmoother()
+    var control = ScrollSmoother()
+    for index in 0..<24 {
+        axis.add(90, at: uptime + Double(index) / 30)
+        control.add(90)
+        for _ in 0..<4 {
+            let expected = control.step(seconds: 1 / 120, smoothing: 0.45)
+            #expect(axis.step(seconds: 1 / 120, smoothing: 0.45) == expected)
+        }
+    }
+}

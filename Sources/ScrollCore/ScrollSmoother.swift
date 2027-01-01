@@ -41,8 +41,10 @@ public struct ScrollSmoother {
                 lastTime = time
                 lastDistance = distance
             }
+            // Fast input (30 Hz or faster) keeps the original coast. Allow
+            // for subtraction of rounded uptimes at the exact boundary.
             guard let previous = lastTime, time < previous + burstGap,
-                  time - previous >= 1.0 / 30,
+                  time - previous > 1.0 / 30 + time.ulp,
                   abs(distance - lastDistance) <= lastDistance * 0.1 else {
                 lastInterval = nil
                 return nil
